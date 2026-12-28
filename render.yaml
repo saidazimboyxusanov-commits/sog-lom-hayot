@@ -1,0 +1,19 @@
+services:
+  - type: worker
+    name: yaxshi-odat-bot
+    runtime: python
+    plan: 0.5c-512mb
+    region: frankfurt
+    buildCommand: python -m py_compile bot.py
+    startCommand: python bot.py
+    disk:
+      name: reminder-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_WEB_APP_URL
+        value: https://keen-mermaid-304dd0.netlify.app
+      - key: BOT_DATABASE_PATH
+        value: /var/data/wellness-bot.sqlite3

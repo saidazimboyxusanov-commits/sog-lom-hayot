@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none">
+  <defs>
+    <linearGradient id="plate" x1="48" y1="48" x2="134" y2="137" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F6F1D9"/>
+      <stop offset="1" stop-color="#C8D9B6"/>
+    </linearGradient>
+    <linearGradient id="tomato" x1="111" y1="82" x2="137" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFB36C"/>
+      <stop offset="1" stop-color="#F26E50"/>
+    </linearGradient>
+  </defs>
+  <circle cx="91" cy="87" r="68" fill="#D9FFA7" fill-opacity=".08"/>
+  <ellipse cx="93" cy="146" rx="50" ry="7" fill="#071C15" fill-opacity=".3"/>
+  <circle cx="90" cy="88" r="53" fill="url(#plate)" fill-opacity=".93"/>
+  <circle cx="90" cy="88" r="44" stroke="#FFF9E8" stroke-opacity=".62" stroke-width="1.5"/>
+  <path d="M58 93c5-21 25-32 43-21-2 22-21 33-43 21Z" fill="#4B9D62"/>
+  <path d="M77 106c1-21 17-34 36-26 1 22-14 34-36 26Z" fill="#76B96B"/>
+  <path d="M70 66c4-13 17-18 29-11-3 15-15 20-29 11Z" fill="#A4CA75"/>
+  <path d="M68 97c11-10 21-19 31-31M86 108c8-11 17-21 27-29" stroke="#DDF1B8" stroke-linecap="round" stroke-width="2"/>
+  <circle cx="119" cy="103" r="13" fill="url(#tomato)"/>
+  <path d="m118 89 2 6 6-3-3 6 6 2-7 1-1 6-3-6-6 2 4-5-4-4 6 2 2-7Z" fill="#5C9B55"/>
+  <path d="M52 119c10 2 18 0 24-6" stroke="#8A9B6E" stroke-linecap="round" stroke-width="2" opacity=".6"/>
+</svg>
