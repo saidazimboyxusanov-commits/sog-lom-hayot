@@ -39,7 +39,7 @@ cd bot-ilova; npm install; npx netlify deploy --prod
 ```
 
 `TELEGRAM_WEB_APP_URL` shu ilova manzili bo'lishi kerak. Faylni o'zgartirsangiz,
-`public/index.html` dagi `?v=5` raqamini oshiring.
+`public/index.html` dagi `?v=6` raqamini oshiring.
 
 ## 3. Botni kompyuterda yoqish
 
