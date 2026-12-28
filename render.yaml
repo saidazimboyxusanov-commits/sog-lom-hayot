@@ -11,7 +11,11 @@ services:
       mountPath: /var/data
       sizeGB: 1
     envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
       - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: ADMIN_ID
         sync: false
       - key: TELEGRAM_WEB_APP_URL
         value: https://keen-mermaid-304dd0.netlify.app

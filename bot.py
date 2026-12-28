@@ -5,7 +5,7 @@ import re
 import sqlite3
 import time
 import uuid
-from contextlib import closing
+from contextlib import closing, contextmanager
 from datetime import datetime, timedelta, timezone
 from http.client import HTTPException
 from urllib.error import HTTPError
@@ -15,15 +15,51 @@ from urllib.request import Request, urlopen
 
 API_BASE = "https://api.telegram.org/bot{}/{}"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATABASE_PATH = os.environ.get(
-    "BOT_DATABASE_PATH", os.path.join(BASE_DIR, "wellness-bot.sqlite3")
-)
+DATABASE_PATH = os.path.join(BASE_DIR, "wellness-bot.sqlite3")  # main() da aniqlanadi
 WELCOME_IMAGE_PATH = os.path.join(BASE_DIR, "assets", "welcome.png")
 REMINDER_TIME_PATTERN = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
 REMINDER_LINK_PATTERN = re.compile(r"^rem_(\d{2})(\d{2})_(-?\d{1,3})_([01])$")
-REMINDER_CHOICES = ("07:00", "08:00", "09:00", "12:00", "18:00", "21:00")
 DEFAULT_UTC_OFFSET = 300  # Toshkent
-REMINDER_GRACE = timedelta(hours=1)
+# Bot o'chiq turgan bo'lsa, o'tib ketgan eslatma shu muddat ichida yuboriladi.
+REMINDER_GRACE = timedelta(hours=6)
+QUIET_HOUR = 22  # Kechikkan eslatma shu soatdan keyin bezovta qilmaydi.
+MAX_WAIT_429 = 30
+
+# multi: bir kunda bir nechta vaqt; habit: ilovada belgilanadigan odat.
+REMINDERS = {
+    "main": {
+        "title": "🌳 Kunlik daraxt", "multi": False, "habit": None,
+        "times": ("07:00", "08:00", "09:00", "12:00", "18:00", "21:00"),
+        "text": "<b>Bugungi daraxtingiz sizni kutyapti</b> 🌳\n\n"
+                "Bitta kichik odatni bajaring va birinchi shoxni gullating.",
+    },
+    "water": {
+        "title": "💧 Suv", "multi": True, "habit": "hydrated",
+        "times": ("08:00", "10:00", "12:00", "14:00", "16:00", "18:00"),
+        "text": "💧 <b>Suv vaqti</b>\n\nChanqagan bo'lsangiz, bir stakan suv iching.",
+    },
+    "move": {
+        "title": "🏃 Harakat", "multi": False, "habit": "moved",
+        "times": ("07:00", "10:00", "13:00", "16:00", "18:00", "20:00"),
+        "text": "🏃 <b>Biroz harakat qilamizmi?</b>\n\n"
+                "O'rningizdan turib cho'ziling yoki 10 daqiqa yuring.",
+    },
+    "sleep": {
+        "title": "🌙 Uyqu", "multi": False, "habit": "rested",
+        "times": ("21:00", "21:30", "22:00", "22:30", "23:00", "23:30"),
+        "text": "🌙 <b>Dam olish vaqti</b>\n\n"
+                "Telefonni chetga qo'yib, uyquga tayyorlaning.",
+    },
+    "week": {
+        "title": "📊 Haftalik natija", "multi": False, "habit": None,
+        "times": ("10:00", "12:00", "16:00", "18:00", "20:00", "21:00"),
+        "text": "📊 <b>Haftangiz qanday o'tdi?</b>\n\n"
+                "Haftalik tahlilingiz tayyor. Ilovada ko'ring.",
+    },
+}
+REMINDER_WORDS = {
+    "suv": "water", "harakat": "move", "uyqu": "sleep", "hafta": "week", "haftalik": "week",
+}
 
 TOPICS = {
     "food": (
@@ -72,6 +108,7 @@ TEXT_COMMANDS = {
     "/suv": "t:water:0", "suv ichish": "t:water:0",
     "/maslahat": "tip", "kunlik maslahat": "tip",
     "/eslatma": "rem",
+    "/ochirish": "del",
     "/help": "help", "yordam": "help",
     "/menu": "home",
 }
@@ -81,9 +118,10 @@ COMMANDS = [
     ("maslahat", "Kunlik maslahat"),
     ("eslatma", "Kundalik eslatma"),
     ("help", "Yordam"),
+    ("ochirish", "Ma'lumotlarimni o'chirish"),
 ]
 
-STATE = {"web_app_url": None, "welcome_file_id": None}
+STATE = {"web_app_url": None, "welcome_file_id": None, "username": "", "admin_id": None}
 
 
 class TelegramError(RuntimeError):
@@ -97,6 +135,17 @@ class TelegramError(RuntimeError):
 # ---------- Telegram API ----------
 
 def telegram_request(token, method, payload, photo_path=None):
+    """So'rov yuboradi; Telegram "sekinroq" (429) desa, kutib qayta urinadi."""
+    for attempt in range(3):
+        try:
+            return telegram_call(token, method, payload, photo_path)
+        except TelegramError as error:
+            if error.code != 429 or attempt == 2 or error.retry_after > MAX_WAIT_429:
+                raise
+            time.sleep(max(1, error.retry_after))
+
+
+def telegram_call(token, method, payload, photo_path=None):
     if photo_path:
         boundary = uuid.uuid4().hex
         body = b""
@@ -174,54 +223,137 @@ def send_home(token, chat_id):
         send_message(token, chat_id, text, keyboard)
 
 
-# ---------- Eslatmalar bazasi ----------
+# ---------- Baza ----------
+
+@contextmanager
+def database():
+    """Ulanishni ochadi, muvaffaqiyatda saqlaydi va har doim yopadi."""
+    with closing(sqlite3.connect(DATABASE_PATH)) as connection:
+        with connection:
+            yield connection
+
+
+def local_time(utc_offset=DEFAULT_UTC_OFFSET):
+    return datetime.now(timezone.utc) + timedelta(minutes=utc_offset)
+
 
 def initialize_database():
-    with closing(sqlite3.connect(DATABASE_PATH)) as connection:
-        with connection:
-            connection.execute(
-                """
-                CREATE TABLE IF NOT EXISTS daily_reminders (
-                    chat_id INTEGER PRIMARY KEY,
-                    reminder_time TEXT NOT NULL,
-                    utc_offset_minutes INTEGER NOT NULL,
-                    enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
-                    last_sent_local_date TEXT
-                )
-                """
+    with database() as connection:
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                chat_id INTEGER PRIMARY KEY,
+                utc_offset_minutes INTEGER NOT NULL,
+                first_seen TEXT NOT NULL,
+                last_seen TEXT NOT NULL,
+                blocked INTEGER NOT NULL DEFAULT 0
             )
-
-
-def get_reminder(chat_id):
-    with closing(sqlite3.connect(DATABASE_PATH)) as connection:
-        row = connection.execute(
-            "SELECT reminder_time, utc_offset_minutes, enabled "
-            "FROM daily_reminders WHERE chat_id = ?",
-            (chat_id,),
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS reminders (
+                chat_id INTEGER NOT NULL,
+                kind TEXT NOT NULL,
+                reminder_time TEXT NOT NULL,
+                last_sent_local_date TEXT,
+                PRIMARY KEY (chat_id, kind, reminder_time)
+            )
+            """
+        )
+        # Eski versiyadagi eslatmalar bir marta yangi jadvalga ko'chiriladi.
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        old_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'daily_reminders'"
         ).fetchone()
-    return row or ("09:00", DEFAULT_UTC_OFFSET, 0)
+        if version < 1 and old_table:
+            today = local_time().date().isoformat()
+            connection.execute(
+                "INSERT OR IGNORE INTO users (chat_id, utc_offset_minutes, first_seen, last_seen) "
+                "SELECT chat_id, utc_offset_minutes, ?, ? FROM daily_reminders",
+                (today, today),
+            )
+            connection.execute(
+                "INSERT OR IGNORE INTO reminders "
+                "SELECT chat_id, 'main', reminder_time, last_sent_local_date "
+                "FROM daily_reminders WHERE enabled = 1"
+            )
+        if old_table:
+            connection.execute("DROP TABLE daily_reminders")
+        connection.execute("PRAGMA user_version = 1")
 
 
-def save_reminder(chat_id, reminder_time, utc_offset, enabled):
+def touch_user(chat_id):
+    today = local_time().date().isoformat()
+    with database() as connection:
+        connection.execute(
+            "INSERT INTO users (chat_id, utc_offset_minutes, first_seen, last_seen) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT(chat_id) DO UPDATE SET "
+            "last_seen = excluded.last_seen, blocked = 0",
+            (chat_id, DEFAULT_UTC_OFFSET, today, today),
+        )
+
+
+def delete_user(chat_id):
+    with database() as connection:
+        connection.execute("DELETE FROM reminders WHERE chat_id = ?", (chat_id,))
+        connection.execute("DELETE FROM users WHERE chat_id = ?", (chat_id,))
+
+
+def get_offset(chat_id):
+    with database() as connection:
+        row = connection.execute(
+            "SELECT utc_offset_minutes FROM users WHERE chat_id = ?", (chat_id,)
+        ).fetchone()
+    return row[0] if row else DEFAULT_UTC_OFFSET
+
+
+def get_reminders(chat_id):
+    """{tur: [vaqtlar]} — faqat yoqilgan eslatmalar."""
+    result = {kind: [] for kind in REMINDERS}
+    with database() as connection:
+        rows = connection.execute(
+            "SELECT kind, reminder_time FROM reminders WHERE chat_id = ? ORDER BY reminder_time",
+            (chat_id,),
+        ).fetchall()
+    for kind, reminder_time in rows:
+        if kind in result:
+            result[kind].append(reminder_time)
+    return result
+
+
+def add_reminder(chat_id, kind, reminder_time, utc_offset=None):
+    if utc_offset is None:
+        utc_offset = get_offset(chat_id)
     # Bugungi vaqt o'tib ketgan bo'lsa, birinchi eslatma ertaga yuboriladi.
-    local_now = datetime.now(timezone.utc) + timedelta(minutes=utc_offset)
+    local_now = local_time(utc_offset)
     passed = local_now.strftime("%H:%M") >= reminder_time
     last_sent = local_now.date().isoformat() if passed else None
-    with closing(sqlite3.connect(DATABASE_PATH)) as connection:
-        with connection:
+    today = local_time().date().isoformat()
+    with database() as connection:
+        connection.execute(
+            "INSERT INTO users (chat_id, utc_offset_minutes, first_seen, last_seen) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT(chat_id) DO UPDATE SET "
+            "utc_offset_minutes = excluded.utc_offset_minutes",
+            (chat_id, utc_offset, today, today),
+        )
+        if not REMINDERS[kind]["multi"]:
             connection.execute(
-                """
-                INSERT INTO daily_reminders (
-                    chat_id, reminder_time, utc_offset_minutes, enabled, last_sent_local_date
-                ) VALUES (?, ?, ?, ?, ?)
-                ON CONFLICT(chat_id) DO UPDATE SET
-                    reminder_time = excluded.reminder_time,
-                    utc_offset_minutes = excluded.utc_offset_minutes,
-                    enabled = excluded.enabled,
-                    last_sent_local_date = excluded.last_sent_local_date
-                """,
-                (chat_id, reminder_time, utc_offset, int(enabled), last_sent),
+                "DELETE FROM reminders WHERE chat_id = ? AND kind = ?", (chat_id, kind)
             )
+        connection.execute(
+            "INSERT OR REPLACE INTO reminders VALUES (?, ?, ?, ?)",
+            (chat_id, kind, reminder_time, last_sent),
+        )
+
+
+def remove_reminder(chat_id, kind, reminder_time=None):
+    with database() as connection:
+        connection.execute(
+            "DELETE FROM reminders WHERE chat_id = ? AND kind = ? "
+            "AND (? IS NULL OR reminder_time = ?)",
+            (chat_id, kind, reminder_time, reminder_time),
+        )
 
 
 def valid_reminder(reminder_time, utc_offset):
@@ -233,49 +365,103 @@ def valid_reminder(reminder_time, utc_offset):
     )
 
 
+def reminder_due(kind, reminder_time, last_sent, local_now):
+    if last_sent == local_now.date().isoformat():
+        return False
+    if kind == "week" and local_now.weekday() != 6:
+        return False
+    hour, minute = map(int, reminder_time.split(":"))
+    late = local_now - local_now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+    if not timedelta(0) <= late < REMINDER_GRACE:
+        return False
+    return late < timedelta(hours=1) or local_now.hour < QUIET_HOUR
+
+
+def reminder_keyboard(kind, local_date):
+    habit = REMINDERS[kind]["habit"]
+    rows = []
+    if habit and STATE["web_app_url"]:
+        # Ilova ochilib, shu odatni o'zi belgilaydi.
+        rows.append([{
+            "text": "✅ Bajardim",
+            "web_app": {"url": app_url(done=habit, date=local_date)},
+            "style": "success",
+        }])
+    elif kind == "week":
+        rows += app_row("📊 Natijani ko'rish", tab="progress")
+    else:
+        rows += app_row()
+    rows.append([button("💡 Maslahat", "tip"), button("⏰ Sozlash", "r:" + kind)])
+    return {"inline_keyboard": rows}
+
+
 def send_due_reminders(token):
-    with closing(sqlite3.connect(DATABASE_PATH)) as connection:
+    with database() as connection:
         reminders = connection.execute(
-            "SELECT chat_id, reminder_time, utc_offset_minutes, last_sent_local_date "
-            "FROM daily_reminders WHERE enabled = 1"
+            "SELECT r.chat_id, r.kind, r.reminder_time, r.last_sent_local_date, "
+            "u.utc_offset_minutes FROM reminders r JOIN users u ON u.chat_id = r.chat_id "
+            "WHERE u.blocked = 0 ORDER BY r.reminder_time"
         ).fetchall()
 
-    now_utc = datetime.now(timezone.utc)
-    for chat_id, reminder_time, utc_offset, last_sent in reminders:
-        local_now = now_utc + timedelta(minutes=utc_offset)
-        local_date = local_now.date().isoformat()
-        hour, minute = map(int, reminder_time.split(":"))
-        due = local_now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        if last_sent == local_date or not due <= local_now < due + REMINDER_GRACE:
-            continue
+    due = {}
+    for chat_id, kind, reminder_time, last_sent, utc_offset in reminders:
+        local_now = local_time(utc_offset)
+        if kind in REMINDERS and reminder_due(kind, reminder_time, last_sent, local_now):
+            # Bir turdan bir nechtasi to'planib qolsa, bitta xabar yuboriladi.
+            due[(chat_id, kind)] = (reminder_time, local_now.date().isoformat())
 
-        rows = app_row() + [
-            [button("💡 Maslahat", "tip"), button("⏰ Sozlash", "rem")]
-        ]
-        enabled = 1
+    unreachable = set()
+    for (chat_id, kind), (reminder_time, local_date) in due.items():
+        if chat_id in unreachable:
+            continue
         try:
             send_message(
-                token,
-                chat_id,
-                "<b>Bugungi lagan sizni kutyapti</b> 🎨\n\n"
-                "Bitta kichik odatni tanlang va birinchi naqshni bo'yang.",
-                {"inline_keyboard": rows},
+                token, chat_id, REMINDERS[kind]["text"], reminder_keyboard(kind, local_date)
             )
         except TelegramError as error:
-            if error.code != 403:
+            if error.code != 403 and "chat not found" not in error.description:
                 print("Eslatma yuborilmadi: {}".format(error))
                 continue
-            enabled = 0  # Foydalanuvchi botni bloklagan.
-        except (OSError, HTTPException) as error:
+            # Bot bloklangan; foydalanuvchi qaytib yozsa, eslatmalar yana ishlaydi.
+            unreachable.add(chat_id)
+            with database() as connection:
+                connection.execute("UPDATE users SET blocked = 1 WHERE chat_id = ?", (chat_id,))
+            continue
+        except (OSError, HTTPException, ValueError) as error:
             print("Eslatma yuborilmadi: {}".format(error))
             continue
-        with closing(sqlite3.connect(DATABASE_PATH)) as connection:
-            with connection:
-                connection.execute(
-                    "UPDATE daily_reminders SET last_sent_local_date = ?, enabled = ? "
-                    "WHERE chat_id = ?",
-                    (local_date, enabled, chat_id),
-                )
+        with database() as connection:
+            connection.execute(
+                "UPDATE reminders SET last_sent_local_date = ? "
+                "WHERE chat_id = ? AND kind = ? AND reminder_time <= ?",
+                (local_date, chat_id, kind, reminder_time),
+            )
+
+
+def build_stats():
+    today = local_time().date()
+    week_ago = (today - timedelta(days=6)).isoformat()
+    with database() as connection:
+        def count(sql, *values):
+            return connection.execute(sql, values).fetchone()[0]
+
+        return (
+            "📈 <b>Bot statistikasi</b>\n\n"
+            "Jami foydalanuvchi: <b>{}</b>\n"
+            "Bugun faol: <b>{}</b>\n"
+            "7 kunda faol: <b>{}</b>\n"
+            "7 kunda yangi: <b>{}</b>\n"
+            "Eslatma yoqqan: <b>{}</b>\n"
+            "Botni bloklagan: <b>{}</b>\n\n"
+            "<i>Botga yozgan yoki tugma bosganlar hisoblanadi.</i>"
+        ).format(
+            count("SELECT COUNT(*) FROM users"),
+            count("SELECT COUNT(*) FROM users WHERE last_seen = ?", today.isoformat()),
+            count("SELECT COUNT(*) FROM users WHERE last_seen >= ?", week_ago),
+            count("SELECT COUNT(*) FROM users WHERE first_seen >= ?", week_ago),
+            count("SELECT COUNT(DISTINCT chat_id) FROM reminders"),
+            count("SELECT COUNT(*) FROM users WHERE blocked = 1"),
+        )
 
 
 # ---------- Ekranlar ----------
@@ -284,14 +470,16 @@ def button(text, data, **extra):
     return dict({"text": text, "callback_data": data}, **extra)
 
 
-def app_row():
+def app_url(**params):
+    parts = urlsplit(STATE["web_app_url"])
+    query = dict(parse_qsl(parts.query), **params)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), ""))
+
+
+def app_row(text="✨ Ilovani ochish", **params):
     if not STATE["web_app_url"]:
         return []
-    return [[{
-        "text": "✨ Ilovani ochish",
-        "web_app": {"url": STATE["web_app_url"]},
-        "style": "primary",
-    }]]
+    return [[{"text": text, "web_app": {"url": app_url(**params)}, "style": "primary"}]]
 
 
 BACK_ROW = [button("‹ Bosh menyu", "home")]
@@ -321,39 +509,77 @@ def build_screen(name, chat_id):
         return text, {"inline_keyboard": rows + app_row() + [BACK_ROW]}
 
     if name == "rem":
-        current, _, enabled = get_reminder(chat_id)
-        status = (
-            "Har kuni soat <b>{}</b> da yozaman.".format(current)
-            if enabled
-            else "Hozir o'chiq. Qulay vaqtni tanlang."
-        )
-        text = (
-            "⏰ <b>Kundalik eslatma</b>\n\n{}\n\n"
-            "Boshqa vaqt kerakmi? Shunday yozing: <code>/eslatma 07:30</code>"
-        ).format(status)
-        choices = [
-            button(("✓ " if enabled and current == choice else "") + choice, "rem:" + choice)
-            for choice in REMINDER_CHOICES
+        active = get_reminders(chat_id)
+        rows = [
+            [button(
+                "{}: {}".format(item["title"], ", ".join(active[kind]) or "o'chiq"), "r:" + kind
+            )]
+            for kind, item in REMINDERS.items()
         ]
-        rows = [choices[:3], choices[3:]]
-        if enabled:
-            rows.append([button("Eslatmani o'chirish", "rem:off", style="danger")])
+        text = (
+            "⏰ <b>Eslatmalar</b>\n\n"
+            "Qaysi birini sozlaymiz? Haftalik natija har yakshanba yuboriladi.\n\n"
+            "O'zingiz ham yozishingiz mumkin:\n"
+            "<code>/eslatma 07:30</code>\n<code>/eslatma suv 11:00</code>"
+        )
         return text, {"inline_keyboard": rows + [BACK_ROW]}
+
+    if parts[0] == "r" and len(parts) == 2 and parts[1] in REMINDERS:
+        kind = parts[1]
+        item = REMINDERS[kind]
+        current = get_reminders(chat_id)[kind]
+        day = "Har yakshanba" if kind == "week" else "Har kuni"
+        status = (
+            "{} soat <b>{}</b> da yozaman.".format(day, ", ".join(current))
+            if current else "Hozir o'chiq. Qulay vaqtni tanlang."
+        )
+        if item["multi"]:
+            status += "\nBir nechta vaqtni tanlash mumkin."
+        times = sorted(set(item["times"]) | set(current))
+        choices = [
+            button(
+                ("✓ " if choice in current else "") + choice,
+                "r:{}:{}".format(kind, choice.replace(":", "")),
+            )
+            for choice in times
+        ]
+        rows = [choices[i:i + 3] for i in range(0, len(choices), 3)]
+        if current:
+            rows.append([button("O'chirib qo'yish", "r:{}:off".format(kind), style="danger")])
+        rows.append([button("‹ Eslatmalar", "rem")])
+        return "<b>{}</b>\n\n{}".format(item["title"], status), {"inline_keyboard": rows}
+
+    if name == "del":
+        text = (
+            "🗑 <b>Ma'lumotlarni o'chirish</b>\n\n"
+            "Botda saqlangan eslatmalaringiz va faollik sanangiz o'chadi. "
+            "Buni qaytarib bo'lmaydi.\n\n"
+            "Ilovadagi odatlarni o'chirish: Ilova → Sozlamalar → Ma'lumotlaringiz."
+        )
+        rows = [[button("Ha, o'chirilsin", "del:yes", style="danger")], BACK_ROW]
+        return text, {"inline_keyboard": rows}
+
+    if name == "deleted":
+        return (
+            "✅ Botdagi ma'lumotlaringiz o'chirildi.\n\nQaytmoqchi bo'lsangiz, /start bosing.",
+            {"inline_keyboard": []},
+        )
 
     if name == "help":
         text = (
             "<b>Yordam</b>\n\n"
             "✨ Ilovada odatlarni belgilang, suvni hisoblang va mashq qiling.\n"
             "💡 /maslahat — bugungi maslahat\n"
-            "⏰ /eslatma — kundalik eslatma\n\n"
+            "⏰ /eslatma — suv, harakat, uyqu va boshqa eslatmalar\n"
+            "🗑 /ochirish — botdagi ma'lumotlarimni o'chirish\n\n"
             "Maslahatlar umumiy ma'lumot uchun. Shaxsiy sog'liq savollarida "
             "shifokor bilan maslahatlashing."
         )
         return text, {"inline_keyboard": app_row() + [BACK_ROW]}
 
     text = (
-        "<b>Yaxshi odat</b>\n\n"
-        "Har kuni — bitta lagan. Har bir foydali odat uning bir naqshini bo'yaydi.\n\n"
+        "<b>Sog'lom Hayot</b>\n\n"
+        "Har kuni — bitta daraxt. Har bir foydali odat uning bir shoxini gullatadi.\n\n"
         "Nimadan boshlaymiz?"
     )
     rows = app_row() + [
@@ -365,16 +591,19 @@ def build_screen(name, chat_id):
     return text, {"inline_keyboard": rows}
 
 
-def confirm_reminder(token, chat_id, reminder_time, utc_offset, enabled):
-    save_reminder(chat_id, reminder_time, utc_offset, enabled)
-    text = (
-        "✅ Tayyor! Har kuni soat <b>{}</b> da eslataman.".format(reminder_time)
-        if enabled
-        else "🔕 Kundalik eslatma o'chirildi."
-    )
+def confirm_reminder(token, chat_id, kind, reminder_time, utc_offset, enabled):
+    title = REMINDERS[kind]["title"]
+    if enabled:
+        add_reminder(chat_id, kind, reminder_time, utc_offset)
+        text = "✅ Tayyor! {} eslatmasi: {} soat <b>{}</b>.".format(
+            title, "har yakshanba" if kind == "week" else "har kuni", reminder_time
+        )
+    else:
+        remove_reminder(chat_id, kind)
+        text = "🔕 {} eslatmasi o'chirildi.".format(title)
     send_message(
         token, chat_id, text,
-        {"inline_keyboard": app_row() + [[button("⏰ O'zgartirish", "rem")], BACK_ROW]},
+        {"inline_keyboard": app_row() + [[button("⏰ Eslatmalar", "rem")], BACK_ROW]},
     )
 
 
@@ -394,22 +623,29 @@ def handle_web_app_data(token, message):
     ):
         send_message(token, chat_id, "Sozlamani o'qib bo'lmadi. /eslatma orqali urinib ko'ring.")
         return
-    confirm_reminder(token, chat_id, data["time"], data["utcOffsetMinutes"], data["enabled"])
+    confirm_reminder(
+        token, chat_id, "main", data["time"], data["utcOffsetMinutes"], data["enabled"]
+    )
 
 
 def handle_message(token, message):
     chat_id = message["chat"]["id"]
-    private = message["chat"].get("type") == "private"
+    if message["chat"].get("type") != "private":
+        # Guruhda faqat aynan shu botga yozilgan buyruqqa javob beradi.
+        command = message.get("text", "").split(" ", 1)[0].lower()
+        if (
+            command.startswith("/") and STATE["username"]
+            and command.endswith("@" + STATE["username"].lower())
+        ):
+            send_message(token, chat_id, "Men shaxsiy chatda ishlayman. Menga alohida yozing 🙂")
+        return
+    touch_user(chat_id)
     if "web_app_data" in message:
         handle_web_app_data(token, message)
         return
 
     text = message.get("text", "").strip()
-    if not text or (not private and not text.startswith("/")):
-        return
-    if not private:
-        # web_app tugmalari faqat shaxsiy chatda ishlaydi.
-        send_message(token, chat_id, "Men shaxsiy chatda ishlayman. Menga alohida yozing 🙂")
+    if not text:
         return
 
     command, _, argument = text.partition(" ")
@@ -423,8 +659,13 @@ def handle_message(token, message):
             reminder_time = "{}:{}".format(link.group(1), link.group(2))
             offset = int(link.group(3))
             if valid_reminder(reminder_time, offset):
-                confirm_reminder(token, chat_id, reminder_time, offset, link.group(4) == "1")
+                confirm_reminder(
+                    token, chat_id, "main", reminder_time, offset, link.group(4) == "1"
+                )
                 return
+        if argument == "eslatma":
+            send_message(token, chat_id, *build_screen("rem", chat_id))
+            return
         first_name = html.escape(message.get("from", {}).get("first_name", "").strip())
         greeting = "Assalomu alaykum, {}! 👋" if first_name else "Assalomu alaykum! 👋"
         # Eski pastki klaviaturani olib tashlaydi.
@@ -433,12 +674,32 @@ def handle_message(token, message):
         return
 
     if command == "/eslatma" and argument:
-        if len(argument) == 4:
-            argument = "0" + argument
-        if valid_reminder(argument, DEFAULT_UTC_OFFSET):
-            confirm_reminder(token, chat_id, argument, get_reminder(chat_id)[1], True)
+        words = argument.lower().split()
+        kind = REMINDER_WORDS.get(words[0], "main") if len(words) == 2 else "main"
+        known = len(words) == 1 or (len(words) == 2 and words[0] in REMINDER_WORDS)
+        reminder_time = words[-1].replace(".", ":").zfill(5)
+        if known and valid_reminder(reminder_time, DEFAULT_UTC_OFFSET):
+            confirm_reminder(token, chat_id, kind, reminder_time, get_offset(chat_id), True)
         else:
-            send_message(token, chat_id, "Vaqtni shunday yozing: <code>/eslatma 07:30</code>")
+            send_message(
+                token, chat_id,
+                "Vaqtni shunday yozing: <code>/eslatma 07:30</code> "
+                "yoki <code>/eslatma suv 11:00</code>",
+            )
+        return
+
+    if command == "/stat":
+        if STATE["admin_id"] is None:
+            send_message(
+                token, chat_id,
+                "Statistika hali yoqilmagan. Bot egasi bo'lsangiz, .env fayliga "
+                "shu qatorni qo'shib, botni qayta yoqing:\n\n"
+                "<code>ADMIN_ID={}</code>".format(chat_id),
+            )
+        elif STATE["admin_id"] == chat_id:
+            send_message(token, chat_id, build_stats())
+        else:
+            send_message(token, chat_id, "Bu buyruq faqat bot egasi uchun.")
         return
 
     screen = TEXT_COMMANDS.get(command if command.startswith("/") else text.lower())
@@ -453,17 +714,29 @@ def handle_callback(token, callback):
     message = callback.get("message")
     notice = None
     screen = data
-    if message and data.startswith("rem:"):
-        chat_id = message["chat"]["id"]
-        choice = data[4:]
-        current, offset, _ = get_reminder(chat_id)
+    chat_id = message["chat"]["id"] if message else None
+    if message:
+        touch_user(chat_id)
+    if data.startswith("rem:"):
+        data = "r:main:" + data[4:].replace(":", "")  # Eski xabarlardagi tugmalar.
+    parts = data.split(":")
+    if message and parts[0] == "r" and len(parts) == 3 and parts[1] in REMINDERS:
+        kind, choice = parts[1], parts[2]
+        reminder_time = "{}:{}".format(choice[:2], choice[2:])
         if choice == "off":
-            save_reminder(chat_id, current, offset, False)
+            remove_reminder(chat_id, kind)
             notice = "Eslatma o'chirildi"
-        elif choice in REMINDER_CHOICES:
-            save_reminder(chat_id, choice, offset, True)
-            notice = "Har kuni {} da eslataman".format(choice)
-        screen = "rem"
+        elif valid_reminder(reminder_time, DEFAULT_UTC_OFFSET):
+            if REMINDERS[kind]["multi"] and reminder_time in get_reminders(chat_id)[kind]:
+                remove_reminder(chat_id, kind, reminder_time)
+                notice = "{} olib tashlandi".format(reminder_time)
+            else:
+                add_reminder(chat_id, kind, reminder_time)
+                notice = "Soat {} da eslataman".format(reminder_time)
+        screen = "r:" + kind
+    elif message and data == "del:yes":
+        delete_user(chat_id)
+        screen = "deleted"
 
     answer = {"callback_query_id": callback["id"]}
     if notice:
@@ -476,7 +749,6 @@ def handle_callback(token, callback):
     if not message:
         return
 
-    chat_id = message["chat"]["id"]
     text, keyboard = build_screen(screen, chat_id)
     payload = {
         "chat_id": chat_id,
@@ -509,6 +781,7 @@ def build_web_app_url(url, username):
 
 def configure_bot(token):
     username = telegram_request(token, "getMe", {})["username"]
+    STATE["username"] = username
     telegram_request(token, "setMyCommands", {
         "commands": [{"command": name, "description": text} for name, text in COMMANDS]
     })
@@ -552,7 +825,11 @@ def load_env_file():
 
 
 def main():
+    global DATABASE_PATH
     load_env_file()
+    DATABASE_PATH = os.environ.get("BOT_DATABASE_PATH") or DATABASE_PATH
+    admin_id = os.environ.get("ADMIN_ID", "").strip()
+    STATE["admin_id"] = int(admin_id) if admin_id.isdigit() else None
     token = os.environ.get("TELEGRAM_BOT_TOKEN")
     if not token:
         raise RuntimeError(
@@ -580,6 +857,8 @@ def main():
         except TelegramError as error:
             if error.code in (401, 404):
                 raise RuntimeError("Token noto'g'ri. @BotFather'dan tekshiring.") from None
+            if error.code == 409:
+                print("DIQQAT: bot boshqa joyda ham ishlayapti. Birini o'chiring.")
             wait = max(delay, error.retry_after)
             print("Telegram xatosi: {}. {} soniyadan keyin qayta urinaman.".format(error, wait))
             time.sleep(wait)
@@ -595,3 +874,5 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         print("Bot to'xtatildi.")
+    except RuntimeError as error:
+        raise SystemExit("XATO: {}".format(error))

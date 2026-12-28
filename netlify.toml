@@ -1,0 +1,4 @@
+# Netlify faqat Mini App papkasini chiqaradi, bot kodi saytda ko'rinmaydi.
+[build]
+  publish = "miniapp-upload"
+  command = ""

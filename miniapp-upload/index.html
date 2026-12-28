@@ -1,21 +1,32 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="uz" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1b3fa6">
+  <meta name="theme-color" content="#081b19">
   <meta name="description" content="Sog'lom odatlar uchun kundalik yordamchi.">
-  <title>Yaxshi odat</title>
+  <title>Sog'lom Hayot</title>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400..800&amp;display=swap" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="style.css?v=11">
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="plate.js?v=4" defer></script>
-  <script src="app.js?v=4" defer></script>
+  <script src="plate.js?v=11" defer></script>
+  <script src="art.js?v=11" defer></script>
+  <script src="app.js?v=11" defer></script>
+  <script src="play.js?v=11" defer></script>
+  <script src="extra.js?v=11" defer></script>
+  <script src="mehr.js?v=11" defer></script>
+  <script src="brain.js?v=11" defer></script>
+  <script src="garden.js?v=11" defer></script>
+  <script src="motion.js?v=11" defer></script>
+  <script src="start.js?v=11" defer></script>
 </head>
 <body>
   <canvas id="snow-canvas" class="snow-canvas" aria-hidden="true"></canvas>
-  <button class="snow-toggle" id="snow-toggle" type="button" aria-label="Qish rejimini yoqish" aria-pressed="false" title="Qish rejimi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4 6l16 12M20 6 4 18M8 3l4 2 4-2M8 21l4-2 4 2M3 10l1-4 4-1M16 19l4-1 1-4M21 10l-1-4-4-1M3 14l1 4 4 1"/></svg></button>
+  <button class="snow-toggle" id="snow-toggle" type="button" aria-label="Qor rejimlari" aria-pressed="false" title="Qor rejimlari"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4 6l16 12M20 6 4 18M8 3l4 2 4-2M8 21l4-2 4 2M3 10l1-4 4-1M16 19l4-1 1-4M21 10l-1-4-4-1M3 14l1 4 4 1"/></svg></button>
   <div class="snow-play-layer" id="snow-play-layer" aria-label="Qor sharchalari bilan qorbola yasash" hidden>
     <div class="snow-play-hint" id="snow-play-hint">Birinchi sharni joylashtiring, ikkinchisini yoniga sudrang — uchinchisi qorbolani kattalashtiradi</div>
     <div class="snow-throw-hud"><button id="snow-throw-toggle" type="button" aria-pressed="false">Qor otish o'yinini boshlash</button><span>Hisob: <strong id="snow-throw-score">0</strong></span></div>
@@ -29,7 +40,7 @@
   <section class="welcome-screen" id="welcome-screen" aria-labelledby="welcome-title" hidden>
     <div class="welcome-aurora" aria-hidden="true"></div>
     <div class="welcome-brand"><span class="brand-mark">S</span><span>Sog'lom Hayot<small>wellness, one day at a time</small></span></div>
-    <div class="welcome-content"><div class="welcome-orbit" aria-hidden="true"><span class="welcome-orbit-core">✦</span><i></i><b></b></div><p class="welcome-eyebrow">SIZNING KUNDALIK HAMROHINGIZ</p><h1 id="welcome-title">Yaxshi hayot<br><em>kichik qadamdan</em> boshlanadi.</h1><p class="welcome-copy">Odatlaringizni kuzating, o‘zingizga vaqt ajrating va har kun ozgina oldinga yuring.</p><button class="welcome-cta" id="welcome-start" type="button">Bugunni boshlash <span>↗</span></button><small class="welcome-privacy">Qaydlaringiz shu qurilmada saqlanadi. Mavjud ma’lumotlaringiz o‘zgarmaydi.</small></div>
+    <div class="welcome-content"><div class="welcome-orbit" aria-hidden="true"><span class="welcome-orbit-core" data-art="sprout"></span><i></i><b></b></div><p class="welcome-eyebrow">SIZNING KUNDALIK HAMROHINGIZ</p><h1 id="welcome-title">Yaxshi hayot<br><em>kichik qadamdan</em> boshlanadi.</h1><p class="welcome-copy">Odatlaringizni kuzating, o‘zingizga vaqt ajrating va har kun ozgina oldinga yuring.</p><button class="welcome-cta" id="welcome-start" type="button">Bugunni boshlash <span data-art="right"></span></button><small class="welcome-privacy">Qaydlaringiz qurilmangizda va Telegram hisobingizda saqlanadi. Istalgan payt o‘chira olasiz.</small></div>
     <div class="welcome-bottom"><span>ODATLAR</span><span>HARAKAT</span><span>MUVOZANAT</span></div>
   </section>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -66,6 +77,25 @@
         </div>
         <p class="hero-message" id="hero-message" aria-live="polite"></p>
       </header>
+
+      <button class="level-card" type="button" data-tab="play" aria-label="Darajam va o'yinlar">
+        <span class="level-badge" id="level-number">1</span>
+        <span class="level-main"><strong id="level-name"></strong><small id="level-text"></small><span class="level-track"><i id="level-fill"></i></span></span>
+        <span class="level-go">O'yinlar ›</span>
+      </button>
+
+      <div class="shortcuts" aria-label="Yangi bo'limlar">
+        <button type="button" data-tab="relax"><span data-art="headphones"></span><strong>Tovushlar</strong></button>
+        <button type="button" data-tab="recipes"><span data-art="salad"></span><strong>Taomlar</strong></button>
+        <button type="button" data-tab="journal"><span data-art="journal"></span><strong>Kundalik</strong></button>
+        <button type="button" data-tab="garden"><span data-art="tree"></span><strong>Bog'im</strong></button>
+      </div>
+
+      <section class="card missions" aria-labelledby="mission-title">
+        <div class="head"><h2 id="mission-title">Bugungi missiyalar</h2><span class="count" id="mission-count"></span></div>
+        <div id="mission-list"></div>
+        <button class="btn primary wide" id="mission-claim" type="button"></button>
+      </section>
 
       <div class="stack">
         <section aria-labelledby="habits-title">
@@ -122,17 +152,91 @@
       </div>
     </section>
 
-    <section class="view" data-view="calendar" hidden><header class="page-head"><p class="eyebrow">IZCHILLIK SIZNI KUCHAYTIRADI</p><h1>Taqvim</h1><p>Oxirgi 28 kunlik odatlaringiz.</p></header><div class="stack"><section class="card"><div class="calendar-head"><button class="btn" id="calendar-prev" type="button" aria-label="Oldingi hafta">←</button><h2 id="calendar-range">Oxirgi 4 hafta</h2><button class="btn" id="calendar-next" type="button" aria-label="Keyingi hafta">→</button></div><div class="weekdays" aria-hidden="true"><span>Du</span><span>Se</span><span>Ch</span><span>Pa</span><span>Ju</span><span>Sh</span><span>Ya</span></div><div class="calendar" id="calendar-view-grid"></div><p class="note" id="calendar-view-detail">Kun tanlang — o'sha kundagi qaydlar ko'rinadi.</p></section></div></section>
+    <!-- O'YINLAR -->
+    <section class="view" data-view="play" hidden>
+      <header class="page-head"><p class="eyebrow">O'YNAB O'RGANING</p><h1>O'yinlar</h1><p>Kichik topshiriq, viktorina va xotira mashqi. Har biri XP beradi.</p></header>
+      <div class="stack">
+        <section class="card wheel-card" aria-labelledby="wheel-title">
+          <div class="head"><h2 id="wheel-title">Omad g'ildiragi</h2><span class="count">+15 XP</span></div>
+          <div class="wheel-stage"><span class="wheel-pin" aria-hidden="true"></span><div class="wheel" id="wheel"></div></div>
+          <p class="wheel-result" id="wheel-result" aria-live="polite"></p>
+          <button class="btn primary wide" id="wheel-done" type="button" hidden>Bajardim</button>
+          <button class="btn wide" id="wheel-spin" type="button">Aylantirish</button>
+        </section>
+        <section class="card" aria-labelledby="quiz-title">
+          <div class="head"><h2 id="quiz-title">Kunlik viktorina</h2><span class="count" id="quiz-count">1 / 5</span></div>
+          <div class="quiz-dots" id="quiz-dots" aria-hidden="true"></div>
+          <div id="quiz-body" aria-live="polite"></div>
+        </section>
+        <section class="card" aria-labelledby="memory-title">
+          <div class="head"><h2 id="memory-title">Xotira o'yini</h2><span class="count">Yurish: <b id="memory-moves">0</b> · Rekord: <b id="memory-best">—</b></span></div>
+          <div class="memory-grid" id="memory-grid"></div>
+          <p class="note" id="memory-note" aria-live="polite"></p>
+          <button class="btn wide" id="memory-new" type="button">Yangi o'yin</button>
+        </section>
+      </div>
+    </section>
 
-    <section class="view" data-view="goals" hidden><header class="page-head"><p class="eyebrow">O'ZINGIZGA MOS</p><h1>Maqsadlarim</h1><p>Kichik, erishsa bo'ladigan maqsadlar tanlang.</p></header><div class="stack"><section class="card challenge-card"><div class="head"><div><p class="eyebrow">7 KUNLIK BOSHLANISH</p><h2 id="challenge-title">Kichik qadamlar yo'li</h2></div><span class="challenge-count" id="challenge-count">1 / 7</span></div><p class="challenge-task" id="challenge-task"></p><div class="challenge-progress"><span id="challenge-progress-fill"></span></div><div class="challenge-dots" id="challenge-dots"></div><button class="btn primary wide" id="challenge-complete" type="button">Bugungi qadamni bajardim</button><p class="note" id="challenge-note">Kuniga bitta kichik qadam. O'tkazib yuborgan kun uchun o'zingizni ayblamang.</p></section><section class="card"><h2>Yangi maqsad</h2><form class="goal-form" id="goal-form"><input id="goal-input" maxlength="64" placeholder="Masalan: kechqurun 10 daqiqa yurish" required><button class="btn primary" type="submit">Qo'shish</button></form><p class="note">Maqsadlar faqat shu qurilmada saqlanadi.</p></section><section class="card goal-library"><div class="head"><div><p class="eyebrow">ILHOM UCHUN</p><h2>Tayyor maqsadlar</h2></div><span class="count">8 ta g'oya</span></div><div class="goal-template-grid"><button type="button" data-goal-template="Ertalab bir stakan suv ichish">💧<span>Suv ichish</span><small>Har kuni</small></button><button type="button" data-goal-template="10 daqiqa piyoda yurish">↗<span>Piyoda yurish</span><small>10 daqiqa</small></button><button type="button" data-goal-template="2 daqiqa yengil cho'zilish">⌁<span>Cho'zilish</span><small>2 daqiqa</small></button><button type="button" data-goal-template="Yotishdan oldin 10 daqiqa telefonsiz dam olish">☾<span>Tinch uyqu</span><small>Kechqurun</small></button><button type="button" data-goal-template="Bir mahal ovqatga meva yoki sabzavot qo'shish">✿<span>Rang-barang taom</span><small>Kuniga 1 marta</small></button><button type="button" data-goal-template="1 daqiqa sokin nafas mashqi qilish">◌<span>Sokin nafas</span><small>1 daqiqa</small></button><button type="button" data-goal-template="Uzoq o'tirganda turib harakat qilish">⌖<span>Harakat tanaffusi</span><small>Har 1–2 soatda</small></button><button type="button" data-goal-template="Bugun o'zim uchun 10 daqiqa ajratish">♡<span>O'zimga vaqt</span><small>10 daqiqa</small></button></div></section><section><div class="head"><h2>Bugungi qadamlar</h2><span class="count" id="goal-count">0 / 0</span></div><div class="list" id="custom-goals"></div></section></div></section>
+    <section class="view" data-view="calendar" hidden><header class="page-head"><p class="eyebrow">IZCHILLIK SIZNI KUCHAYTIRADI</p><h1>Taqvim</h1><p>Oxirgi 28 kunlik odatlaringiz.</p></header><div class="stack"><section class="card"><div class="calendar-head"><button class="btn" id="calendar-prev" type="button" aria-label="Oldingi hafta" data-art="left"></button><h2 id="calendar-range">Oxirgi 4 hafta</h2><button class="btn" id="calendar-next" type="button" aria-label="Keyingi hafta" data-art="right"></button></div><div class="weekdays" aria-hidden="true"><span>Du</span><span>Se</span><span>Ch</span><span>Pa</span><span>Ju</span><span>Sh</span><span>Ya</span></div><div class="calendar" id="calendar-view-grid"></div><p class="note" id="calendar-view-detail">Kun tanlang — o'sha kundagi qaydlar ko'rinadi.</p></section></div></section>
+
+    <section class="view" data-view="garden" hidden>
+      <header class="page-head"><p class="eyebrow">HAR KUN BITTA DARAXT</p><h1>Bog'im</h1><p>Odatlaringiz yil davomida shu yerda o'sadi.</p></header>
+      <div class="stack single">
+        <section class="stats"><div><strong id="garden-trees">0</strong><span>oylik daraxt</span></div><div><strong id="garden-full">0</strong><span>to'liq gullagan</span></div><div><strong id="garden-water">0</strong><span>stakan suv</span></div></section>
+        <section class="card garden-card">
+          <div class="calendar-head"><button class="btn" id="garden-prev" type="button" aria-label="Oldingi oy" data-art="left"></button><h2 id="garden-month"></h2><button class="btn" id="garden-next" type="button" aria-label="Keyingi oy" data-art="right"></button></div>
+          <div class="weekdays" aria-hidden="true"><span>Du</span><span>Se</span><span>Ch</span><span>Pa</span><span>Ju</span><span>Sh</span><span>Ya</span></div>
+          <div class="garden-field" id="garden-field"></div>
+          <p class="note" id="garden-detail" aria-live="polite"></p>
+          <button class="btn primary wide" id="garden-share" type="button">Oylik kartani ulashish</button>
+        </section>
+        <section class="card shield-card" id="shield-card"><span data-art="shield"></span><div><h2 id="shield-title"></h2><p class="note" id="shield-text"></p></div></section>
+        <section class="card"><div class="head"><h2 id="garden-year-title"></h2><span class="count" id="garden-year-count"></span></div><div class="garden-year" id="garden-year"></div></section>
+      </div>
+    </section>
+
+    <section class="view" data-view="goals" hidden><header class="page-head"><p class="eyebrow">O'ZINGIZGA MOS</p><h1>Maqsadlarim</h1><p>Kichik, erishsa bo'ladigan maqsadlar tanlang.</p></header><div class="stack"><section class="card challenge-card"><div class="head"><div><p class="eyebrow">7 KUNLIK BOSHLANISH</p><h2 id="challenge-title">Kichik qadamlar yo'li</h2></div><span class="challenge-count" id="challenge-count">1 / 7</span></div><p class="challenge-task" id="challenge-task"></p><div class="challenge-progress"><span id="challenge-progress-fill"></span></div><div class="challenge-dots" id="challenge-dots"></div><button class="btn primary wide" id="challenge-complete" type="button">Bugungi qadamni bajardim</button><p class="note" id="challenge-note">Kuniga bitta kichik qadam. O'tkazib yuborgan kun uchun o'zingizni ayblamang.</p></section><section class="card"><h2>Yangi maqsad</h2><form class="goal-form" id="goal-form"><input id="goal-input" maxlength="64" placeholder="Masalan: kechqurun 10 daqiqa yurish" required><button class="btn primary" type="submit">Qo'shish</button></form><p class="note">Ko'pi bilan 20 ta maqsad. Telegram ichida ular hisobingizga ham saqlanadi.</p></section><section class="card goal-library"><div class="head"><div><p class="eyebrow">ILHOM UCHUN</p><h2>Tayyor maqsadlar</h2></div><span class="count">8 ta g'oya</span></div><div class="goal-template-grid"><button type="button" data-goal-template="Ertalab bir stakan suv ichish"><i data-art="water"></i><span>Suv ichish</span><small>Har kuni</small></button><button type="button" data-goal-template="10 daqiqa piyoda yurish"><i data-art="walk"></i><span>Piyoda yurish</span><small>10 daqiqa</small></button><button type="button" data-goal-template="2 daqiqa yengil cho'zilish"><i data-art="stretch"></i><span>Cho'zilish</span><small>2 daqiqa</small></button><button type="button" data-goal-template="Yotishdan oldin 10 daqiqa telefonsiz dam olish"><i data-art="moon"></i><span>Tinch uyqu</span><small>Kechqurun</small></button><button type="button" data-goal-template="Bir mahal ovqatga meva yoki sabzavot qo'shish"><i data-art="salad"></i><span>Rang-barang taom</span><small>Kuniga 1 marta</small></button><button type="button" data-goal-template="1 daqiqa sokin nafas mashqi qilish"><i data-art="wind"></i><span>Sokin nafas</span><small>1 daqiqa</small></button><button type="button" data-goal-template="Uzoq o'tirganda turib harakat qilish"><i data-art="hourglass"></i><span>Harakat tanaffusi</span><small>Har 1–2 soatda</small></button><button type="button" data-goal-template="Bugun o'zim uchun 10 daqiqa ajratish"><i data-art="heart"></i><span>O'zimga vaqt</span><small>10 daqiqa</small></button></div></section><section><div class="head"><h2>Bugungi qadamlar</h2><span class="count" id="goal-count">0 / 0</span></div><div class="list" id="custom-goals"></div></section></div></section>
 
     <section class="view" data-view="achievements" hidden><header class="page-head"><p class="eyebrow">HAR QADAM HISOB</p><h1>Yutuqlar</h1><p>O'zingizning haqiqiy qaydlaringizdan ochilgan nishonlar.</p></header><div class="stack"><section class="stats"><div><strong id="achievement-streak">0</strong><span>kunlik zanjir</span></div><div><strong id="achievement-habits">0</strong><span>jami odatlar</span></div><div><strong id="achievement-xp">0</strong><span>faollik XP</span></div></section><div class="achievement-grid" id="achievement-grid"></div></div></section>
 
     <section class="view" data-view="mood" hidden><header class="page-head"><p class="eyebrow">O'ZINGIZNI TINGLANG</p><h1>Kayfiyatim</h1><p>Har kungi holatingizni qayd eting. Baholash shart emas.</p></header><div class="stack"><section class="card mood-card"><h2>Bugun qanday his qilyapsiz?</h2><div class="mood-options" id="mood-view-options" role="group" aria-label="Kayfiyat tanlash"><button type="button" data-mood="great" aria-label="Ajoyib"><svg class="mood-face" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><path class="mouth" d="M14 27c2 8 18 11 21 0"/><path class="eyes" d="M15 19v2m18-2v2"/></svg><small>Ajoyib</small></button><button type="button" data-mood="good" aria-label="Yaxshi"><svg class="mood-face" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><circle class="eyes" cx="17" cy="20" r="2"/><circle class="eyes" cx="31" cy="20" r="2"/><path class="mouth" d="M16 28c4 6 12 6 16 0"/></svg><small>Yaxshi</small></button><button type="button" data-mood="okay" aria-label="Tinch"><svg class="mood-face" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><path class="eyes" d="M15 20h5m8 0h5"/><path class="mouth" d="M17 29h14"/></svg><small>Tinch</small></button><button type="button" data-mood="tired" aria-label="Charchadim"><svg class="mood-face" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><path class="eyes" d="M14 20h8m4 0h8"/><path class="mouth" d="M18 31c3-3 9-3 12 0"/></svg><small>Charchadim</small></button><button type="button" data-mood="stressed" aria-label="Siqildim"><svg class="mood-face" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><path class="eyes" d="m14 20 7 1m6-1 7-1"/><path class="mouth" d="M17 32c3-5 11-5 14 0"/></svg><small>Siqildim</small></button></div><p id="mood-view-response" class="mood-response" aria-live="polite"></p></section><section class="card"><h2>Oxirgi 7 kun</h2><div class="mood-week" id="mood-week"></div></section></div></section>
 
+    <section class="view" data-view="relax" hidden>
+      <header class="page-head"><p class="eyebrow">DAM OLISH VA UYQU UCHUN</p><h1>Sokin tovushlar</h1><p>Internet kerak emas. Uxlashdan oldin taymer qo'ying.</p></header>
+      <div class="stack single">
+        <div class="sound-grid" id="sound-grid"></div>
+        <section class="card">
+          <p class="relax-status" id="relax-status" aria-live="off"></p>
+          <label class="volume" for="sound-volume"><span>Balandlik</span><input id="sound-volume" type="range" min="5" max="100" value="60"></label>
+          <div class="chips" id="sound-timers" role="group" aria-label="Taymer"><button class="chip" type="button" data-sound-timer="0" aria-pressed="false">Cheksiz</button><button class="chip" type="button" data-sound-timer="15" aria-pressed="false">15 daqiqa</button><button class="chip" type="button" data-sound-timer="30" aria-pressed="false">30 daqiqa</button><button class="chip" type="button" data-sound-timer="60" aria-pressed="false">1 soat</button></div>
+          <button class="btn wide" id="relax-stop" type="button" hidden>To'xtatish</button>
+        </section>
+      </div>
+    </section>
+
+    <section class="view" data-view="recipes" hidden>
+      <header class="page-head"><p class="eyebrow">ODDIY VA FOYDALI</p><h1>Taomlar</h1><p>Uyda topiladigan masalliqlardan. Allergiyangiz bo'lsa, tarkibini tekshiring.</p></header>
+      <div class="stack single">
+        <div class="chips" id="recipe-filter" role="group" aria-label="Taom turi"></div>
+        <div class="recipe-list" id="recipe-list"></div>
+      </div>
+    </section>
+
+    <section class="view" data-view="journal" hidden>
+      <header class="page-head"><p class="eyebrow">FAQAT SIZ UCHUN</p><h1>Kundalik</h1><p>Yozuvlar faqat shu qurilmada saqlanadi, bulutga yuborilmaydi.</p></header>
+      <div class="stack single">
+        <form class="card journal-form" id="journal-form">
+          <label for="journal-text" id="journal-prompt"></label>
+          <textarea id="journal-text" maxlength="600" rows="4" placeholder="Shu yerga yozing..." required></textarea>
+          <button class="btn primary wide" type="submit">Saqlash</button>
+        </form>
+        <section><div class="head"><h2>Yozuvlarim</h2><span class="count" id="journal-count"></span></div><div class="journal-list" id="journal-list"></div></section>
+      </div>
+    </section>
+
     <!-- NATIJA -->
     <section class="view" data-view="progress" hidden>
-      <header class="page-head"><h1>Natija</h1><p>Har kun — bitta lagan. Ko'rish uchun kunni bosing.</p></header>
+      <header class="page-head"><h1>Natija</h1><p>Har kun — bitta daraxt. Ko'rish uchun kunni bosing.</p></header>
       <div class="stack">
         <div class="stats">
           <div><strong id="stat-streak">0</strong><span>kun ketma-ket</span></div>
@@ -167,6 +271,7 @@
           <label class="field-row" for="reminder-time"><span>Vaqti</span><input id="reminder-time" type="time" value="09:00"></label>
           <button class="btn primary wide" id="save-reminder" type="button">Eslatmani saqlash</button>
           <p class="note" id="reminder-note">Botda START tugmasini bossangiz, eslatma kuchga kiradi.</p>
+          <button class="btn wide" id="more-reminders" type="button" hidden>Suv, harakat va uyqu eslatmalari</button>
         </section>
 
         <section class="card" aria-labelledby="body-title">
@@ -194,50 +299,91 @@
         <p class="note center">Maslahatlar umumiy ma'lumot uchun. Shaxsiy sog'liq savollarida shifokor bilan maslahatlashing.</p>
       </div>
     </section>
-    <section class="view" data-view="settings" hidden><header class="page-head"><p class="eyebrow">O'ZINGIZGA MOSLANG</p><h1>Sozlamalar</h1><p>Ilova ko'rinishi va shaxsiy eslatmalar.</p></header><div class="stack"><section class="card"><h2>Ko'rinish</h2><p class="note">O'zingizga qulay rang mavzusini tanlang.</p><div class="segmented" id="settings-theme-picker" role="group" aria-label="Mavzu rangi"><button type="button" data-theme-choice="auto">Avto</button><button type="button" data-theme-choice="light">Yorug'</button><button type="button" data-theme-choice="dark">Tungi</button></div></section><section class="card"><h2>Eslatmalar va profil</h2><p class="note">Kundalik eslatma va shaxsiy ma'lumotlarni boshqarish uchun Profil bo'limiga o'ting.</p><button class="btn primary wide" type="button" data-tab="profile">Profil sozlamalarini ochish</button></section><section class="card"><h2>Demo taqdimot</h2><p class="note">Saytning asosiy bo'limlarini haqiqiy qaydlaringizni o'zgartirmasdan ko'rsatadi.</p><button class="btn primary wide" id="demo-tour" type="button">Taqdimot yo'riqnomasini boshlash</button><p class="note">Namuna ma'lumotlari qo'shilmaydi. Ko'rsatiladigan statistika sizning qaydlaringizdan olinadi.</p></section><section class="card"><h2>Ma'lumotlaringiz</h2><p class="note">Odatlar, kayfiyat va shaxsiy maqsadlar ushbu qurilmada saqlanadi. Telegram bulut sinxronlashi faqat Telegram ichida qo'llab-quvvatlansa ishlaydi.</p></section></div></section>
+    <section class="view" data-view="settings" hidden><header class="page-head"><p class="eyebrow">O'ZINGIZGA MOSLANG</p><h1>Sozlamalar</h1><p>Ilova ko'rinishi va shaxsiy eslatmalar.</p></header><div class="stack"><section class="card"><h2>Ko'rinish</h2><p class="note">O'zingizga qulay rang mavzusini tanlang.</p><div class="segmented" id="settings-theme-picker" role="group" aria-label="Mavzu rangi"><button type="button" data-theme-choice="auto">Avto</button><button type="button" data-theme-choice="light">Yorug'</button><button type="button" data-theme-choice="dark">Tungi</button></div></section><section class="card"><h2>Telefonga o'rnatish</h2><p class="note" id="install-note"></p><button class="btn primary wide" id="install-app" type="button" hidden>Ilovani o'rnatish</button></section><section class="card"><h2>Rang</h2><p class="note">Tugmalar, daraxt halqasi va fon rangi.</p><div class="color-row" id="tone-picker" role="group" aria-label="Rang mavzusi"></div></section><section class="card"><h2>Qor rejimlari</h2><p class="note">Olti xil qor va qorbola o'yini.</p><button class="btn primary wide" id="open-snow" type="button">Rejimni tanlash</button></section><section class="card"><label class="switch-row" for="sound-enabled"><span><strong>Tovushlar</strong><small>Tugma va o'yin tovushlari</small></span><input class="switch" id="sound-enabled" type="checkbox" role="switch"></label></section><section class="card"><h2>Eslatmalar va profil</h2><p class="note">Kundalik eslatma va shaxsiy ma'lumotlarni boshqarish uchun Profil bo'limiga o'ting.</p><button class="btn primary wide" type="button" data-tab="profile">Profil sozlamalarini ochish</button></section><section class="card"><h2>Demo taqdimot</h2><p class="note">Saytning asosiy bo'limlarini haqiqiy qaydlaringizni o'zgartirmasdan ko'rsatadi.</p><button class="btn primary wide" id="demo-tour" type="button">Taqdimot yo'riqnomasini boshlash</button><p class="note">Namuna ma'lumotlari qo'shilmaydi. Ko'rsatiladigan statistika sizning qaydlaringizdan olinadi.</p></section><section class="card"><h2>Ma'lumotlaringiz</h2><p class="note">Odatlar, suv, uyqu, kayfiyat va maqsadlar qurilmangizda saqlanadi. Telegram ichida ular hisobingizdagi bulutga ham yoziladi, shuning uchun telefon almashsa yo'qolmaydi (oxirgi 150 kun). Bot egasi ularni ko'rmaydi.</p><p class="note">Yosh, bo'y, vazn, kundalik yozuvlari va Mehr bilan suhbat faqat shu qurilmada qoladi.</p><button class="btn danger wide" id="delete-data" type="button">Barcha ma'lumotlarimni o'chirish</button><p class="note">Boshqa qurilmada ham ochgan bo'lsangiz, u yerda ham o'chiring. Botdagi eslatmalarni o'chirish: chatda /ochirish.</p></section></div></section>
   </main>
 
   <aside class="mehr-world" id="mehr-world" aria-label="Mehrning kichik olami">
-    <div class="world-top"><span class="world-kicker">MEHR'S LITTLE WORLD</span><span class="demo-tag">DEMO</span></div>
-    <p class="world-speech" id="world-speech">Salom! Mening kichik olamimga xush kelibsan ✨</p>
+    <div class="world-top"><span class="world-kicker">MEHR OLAMI</span><span class="demo-tag">OFLAYN</span></div>
+    <p class="world-speech" id="world-speech">Salom! Mening kichik olamimga xush kelibsan!</p>
     <button class="mehr-character" id="mehr-character" type="button" aria-label="Mehr bilan suhbatlashish">
-      <span class="world-star star-one">✦</span><span class="world-star star-two">✧</span><span class="world-star star-three">✦</span>
-      <span class="mehr-antenna"><i></i></span><span class="mehr-head"><i class="mehr-eye eye-left"></i><i class="mehr-eye eye-right"></i><i class="mehr-mouth"></i><b class="mehr-cheek cheek-left"></b><b class="mehr-cheek cheek-right"></b></span>
-      <span class="mehr-neck"></span><span class="mehr-body"><i class="mehr-core"></i></span><span class="mehr-arm arm-left"></span><span class="mehr-arm arm-right"></span><span class="mehr-leg leg-left"></span><span class="mehr-leg leg-right"></span><span class="mehr-platform"></span><span class="world-plant plant-left">✿</span><span class="world-plant plant-right">✧</span>
+      <span class="world-star star-one" data-art="sparkle"></span><span class="world-star star-two" data-art="sparkle"></span><span class="world-star star-three" data-art="sparkle"></span>
+      <span id="mehr-art"></span>
     </button>
     <div class="world-info"><div><strong>Mehr</strong><small id="mehr-mood">Kayfiyati: quvnoq</small></div><div class="energy-label"><span>Energiya</span><strong id="mehr-energy-label">40%</strong></div></div>
     <div class="energy-track"><span id="mehr-energy-fill"></span></div>
-    <p class="world-howto">Robotni bossangiz — suhbat ochiladi. Pastdagi tugmalar bilan Mehrga quvvat bering yoki yulduzni tuting.</p>
-    <div class="world-actions"><button id="mehr-feed" type="button"><span>✦</span> Quvvat ber <small>+12</small></button><button id="mehr-play" type="button"><span>✧</span> Yulduzni tut <small>+3</small></button></div>
+    <p class="world-howto">Mehrni bossangiz, suhbat ochiladi. Darajangiz oshsa, yangi kiyimlar ochiladi.</p>
+    <div class="world-actions"><button id="mehr-feed" type="button"><span data-art="bolt"></span> Quvvat ber <small>+12</small></button><button id="mehr-play" type="button"><span data-art="star"></span> Yulduzni tut <small>+3</small></button><button id="mehr-dress" type="button"><span data-art="hanger"></span> Kiyintirish <small>yangi</small></button></div>
   </aside>
   <dialog class="coach-dialog" id="coach-dialog" aria-labelledby="coach-title">
     <section class="coach" id="coach" aria-label="Sog'lom Hayot demo yordamchisi">
-      <header class="coach-head"><div class="bot-avatar" aria-hidden="true"><span class="bot-antenna"></span><span class="bot-eye left"></span><span class="bot-eye right"></span><span class="bot-smile"></span></div><div><strong id="coach-title">Mehr</strong><small id="coach-status">Sizga yordam berishga tayyor</small></div><span class="demo-tag">DEMO</span><button class="coach-close" id="coach-close" type="button" aria-label="Chatni yopish">×</button></header>
-      <p class="coach-intro">Salom! Yana qaytib kelganingdan xursandman. Sog'lom odatlar haqida gaplashamizmi?</p>
+      <header class="coach-head"><div class="mehr-face" data-mehr-face aria-hidden="true"></div><div><strong id="coach-title">Mehr</strong><small id="coach-status">Sizga yordam berishga tayyor</small></div><span class="demo-tag">OFLAYN</span><button class="coach-close" id="coach-close" type="button" aria-label="Chatni yopish">×</button></header>
+      <p class="coach-intro">Bemalol gaplashing. «2 stakan suv ichdim» yoki «yurdim» desangiz, o'zim belgilab qo'yaman.</p>
       <div class="coach-messages" id="coach-messages" aria-live="polite"></div>
-      <div class="coach-prompts"><button type="button" data-coach-prompt="Bugun qanday mashq qilay?">Mashq tavsiya qil</button><button type="button" data-coach-prompt="Bugun nima ovqat yesam bo'ladi?">Ovqat g'oyasi</button><button type="button" data-coach-prompt="Uyqumni yaxshilash uchun nima qilay?">Uyqu bo'yicha</button><button type="button" data-coach-prompt="Suv ichishni eslat">Suv bo'yicha maslahat</button></div>
-      <div class="coach-voice"><button id="coach-voice-in" type="button" aria-label="Ovoz bilan yozish" title="Ovoz bilan yozish"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg></button><button id="coach-voice-out" type="button" aria-label="Oxirgi javobni eshitish" title="Oxirgi javobni eshitish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4zM17 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/></svg><span>Javobni eshitish</span></button><span id="voice-status" aria-live="polite"></span></div><form class="coach-form" id="coach-form"><input id="coach-input" maxlength="500" placeholder="Mehrga yozing..." aria-label="Yordamchiga xabar" required><button type="submit" aria-label="Yuborish">➤</button></form>
-      <small class="coach-note">Oflayn demo yordamchi · javoblar oldindan sozlangan</small>
+      <div class="coach-prompts" id="coach-prompts"></div>
+      <div class="coach-voice"><button id="coach-voice-in" type="button" aria-label="Ovoz bilan yozish" title="Ovoz bilan yozish"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg></button><button id="coach-voice-out" type="button" aria-label="Oxirgi javobni eshitish" title="Oxirgi javobni eshitish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4zM17 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/></svg><span>Javobni eshitish</span></button><span id="voice-status" aria-live="polite"></span></div><form class="coach-form" id="coach-form"><input id="coach-input" maxlength="500" placeholder="Mehrga yozing..." aria-label="Yordamchiga xabar" required><button type="submit" aria-label="Yuborish" data-art="send"></button></form>
+      <small class="coach-note">Oflayn yordamchi · javoblari oldindan yozilgan, haqiqiy AI emas</small>
     </section>
   </dialog>
-  <dialog class="mehr-game-dialog" id="mehr-game-dialog" aria-labelledby="mehr-game-title"><div class="mehr-game-shell"><header class="mehr-game-header"><div class="game-avatar"><span class="bot-antenna"></span><span class="bot-eye left"></span><span class="bot-eye right"></span><span class="bot-smile"></span></div><div><strong>Mehr bilan o'yin</strong><small>Kayfiyat uchun kichik tanaffus</small></div><button type="button" id="mehr-game-close" class="coach-close" aria-label="O'yinni yopish">×</button></header><div class="mehr-game-copy"><p class="eyebrow">20 SONIYALIK MINI O'YIN</p><h2 id="mehr-game-title">Yulduzlarni tut!</h2><p>Maydonda paydo bo'ladigan yulduzni bos. Har bir yulduz Mehrga <b>+3 energiya</b> beradi.</p></div><div class="game-score-row"><span>Yig'ildi <strong id="mehr-game-score">0</strong></span><span>Vaqt <strong id="mehr-game-time">20</strong>s</span></div><div class="mehr-game-arena" id="mehr-game-arena"><p id="mehr-game-message">Tayyor bo'lsangiz, boshlashni bosing.</p><button class="game-star-target" id="mehr-star-target" type="button" aria-label="Yulduzni tutish" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.9 6 6.6 1-4.8 4.7 1.1 6.6-5.8-3.1-5.8 3.1 1.1-6.6L2.5 9 9 8z"/></svg></button></div><button class="btn primary wide game-start" id="mehr-game-start" type="button">O'yinni boshlash</button><p class="game-footnote">O'yin ixtiyoriy. Xohlagan payt yopishingiz mumkin.</p></div></dialog>
+  <dialog class="mehr-game-dialog" id="mehr-game-dialog" aria-labelledby="mehr-game-title"><div class="mehr-game-shell"><header class="mehr-game-header"><div class="mehr-face" data-mehr-face aria-hidden="true"></div><div><strong>Mehr bilan o'yin</strong><small>Kayfiyat uchun kichik tanaffus</small></div><button type="button" id="mehr-game-close" class="coach-close" aria-label="O'yinni yopish">×</button></header><div class="mehr-game-copy"><p class="eyebrow">20 SONIYALIK MINI O'YIN</p><h2 id="mehr-game-title">Yulduzlarni tut!</h2><p>Maydonda paydo bo'ladigan yulduzni bos. Har bir yulduz Mehrga <b>+3 energiya</b> beradi.</p></div><div class="game-score-row"><span>Yig'ildi <strong id="mehr-game-score">0</strong></span><span>Vaqt <strong id="mehr-game-time">20</strong>s</span></div><div class="mehr-game-arena" id="mehr-game-arena"><p id="mehr-game-message">Tayyor bo'lsangiz, boshlashni bosing.</p><button class="game-star-target" id="mehr-star-target" type="button" aria-label="Yulduzni tutish" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.9 6 6.6 1-4.8 4.7 1.1 6.6-5.8-3.1-5.8 3.1 1.1-6.6L2.5 9 9 8z"/></svg></button></div><button class="btn primary wide game-start" id="mehr-game-start" type="button">O'yinni boshlash</button><p class="game-footnote">O'yin ixtiyoriy. Xohlagan payt yopishingiz mumkin.</p></div></dialog>
   <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Menyuni ochish" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><button class="nav-scrim" id="nav-scrim" type="button" aria-label="Menyuni yopish" hidden></button>
   <nav class="tabs" id="main-nav" aria-label="Asosiy bo'limlar">
     <div class="nav-brand"><span class="brand-mark">S</span><span><strong>Sog'lom Hayot</strong><small>kundalik hamrohingiz</small></span></div>
     <p class="nav-section-label">ASOSIY</p>
     <button type="button" data-tab="today"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Bugun</span></button>
-    <button type="button" data-tab="practice"><svg><path d="m8 5 12 7-12 7z"/><path d="M4 5v14"/></svg><span>Mashqlar</span></button>
-    <button type="button" data-tab="calendar"><svg><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span>Taqvim</span></button>
-    <button type="button" data-tab="goals"><svg><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Maqsadlarim</span></button>
-    <button type="button" data-tab="progress"><svg><path d="M4 19V9m6 10V5m6 14v-7m5 7H2"/></svg><span>Natija</span></button>
-    <button type="button" data-tab="achievements"><svg><path d="M8 21h8m-4-4v4M7 4h10v6a5 5 0 0 1-10 0zM7 7H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/></svg><span>Yutuqlar</span></button>
-    <button type="button" data-tab="mood"><svg><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg><span>Kayfiyatim</span></button>
-    <button type="button" data-tab="profile"><svg><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profil</span></button>
+    <button type="button" data-tab="practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 12 7-12 7z"/><path d="M4 5v14"/></svg><span>Mashqlar</span></button>
+    <button type="button" data-tab="play"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.500v4M5 12.500h4M15.500 11.500h.01M18 14h.01"/></svg><span>O'yinlar</span></button>
+    <button type="button" data-tab="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span>Taqvim</span></button>
+    <button type="button" data-tab="garden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21v-9m0 4-3-3m3 1 3-3M12 3a5 5 0 0 0-4.800 3.700A4.500 4.500 0 0 0 7.500 15h9a4.500 4.500 0 0 0 .3-8.300A5 5 0 0 0 12 3Z"/></svg><span>Bog'im</span></button>
+    <button type="button" data-tab="goals"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Maqsadlarim</span></button>
+    <button type="button" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m5 7H2"/></svg><span>Natija</span></button>
+    <button type="button" data-tab="achievements"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8m-4-4v4M7 4h10v6a5 5 0 0 1-10 0zM7 7H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/></svg><span>Yutuqlar</span></button>
+    <button type="button" data-tab="mood"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg><span>Kayfiyatim</span></button>
+    <button type="button" data-tab="relax"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="2"/><rect x="17" y="14" width="4" height="6" rx="2"/></svg><span>Tovushlar</span></button>
+    <button type="button" data-tab="recipes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11h16a8 8 0 0 1-16 0ZM8 20h8M9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/></svg><span>Taomlar</span></button>
+    <button type="button" data-tab="journal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 3v18M12 8h4M12 12h4"/></svg><span>Kundalik</span></button>
+    <button type="button" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span>Profil</span></button>
     <p class="nav-section-label nav-settings-label">SOZLAMALAR</p>
-    <button type="button" data-tab="settings"><svg><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4L7.3 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 2z"/></svg><span>Sozlamalar</span></button>
-    <button class="nav-coach" type="button" data-mehr-focus><span class="nav-coach-orb">✦</span><span><strong>Mehr olami</strong><small>Bosib, o'yinlarni sinang</small></span><svg><use href="#i-right"/></svg></button>
-    <a class="nav-bot-link" href="https://t.me/SoglomHayotYordamchiBot" target="_blank" rel="noopener noreferrer"><span class="bot-link-icon">↗</span><span><strong>Bizning botimiz</strong><small>Telegram’da ochish</small></span></a>
+    <button type="button" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4L7.3 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1-.1 2z"/></svg><span>Sozlamalar</span></button>
+    <button class="nav-coach" type="button" data-mehr-focus><span class="nav-coach-orb" data-art="sprout"></span><span><strong>Mehr olami</strong><small>Bosib, o'yinlarni sinang</small></span><svg><use href="#i-right"/></svg></button>
+    <a class="nav-bot-link" href="https://t.me/SoglomHayotYordamchiBot" target="_blank" rel="noopener noreferrer"><span class="bot-link-icon" data-art="out"></span><span><strong>Bizning botimiz</strong><small>Telegram’da ochish</small></span></a>
   </nav>
+
+  <nav class="dock" aria-label="Tezkor bo'limlar">
+    <button type="button" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Bugun</span></button>
+    <button type="button" data-tab="practice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500Z"/></svg><span>Mashqlar</span></button>
+    <button class="dock-add" id="dock-add" type="button" aria-label="Tezkor qayd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button type="button" data-tab="play"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.500v4M5 12.500h4M15.500 11.500h.01M18 14h.01"/></svg><span>O'yinlar</span></button>
+    <button type="button" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V4M19 20v-9"/></svg><span>Natija</span></button>
+  </nav>
+
+  <dialog class="sheet" id="quick-sheet" aria-labelledby="quick-title">
+    <div class="sheet-body">
+      <h2 id="quick-title">Tezkor qayd</h2>
+      <button class="quick-water" id="quick-water" type="button"><span class="icon"><svg aria-hidden="true"><use href="#i-water"/></svg></span><span><strong>Bir stakan suv</strong><small id="quick-water-count"></small></span><b aria-hidden="true">+1</b></button>
+      <div class="quick-habits" id="quick-habits"></div>
+      <div class="row quick-row"><button class="btn grow" id="quick-breath" type="button">1 daqiqa nafas</button><button class="btn grow" id="quick-chat" type="button">Mehrga yozish</button></div>
+      <button class="btn primary wide" type="button" data-quick-close>Tayyor</button>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="mehr-wardrobe" aria-labelledby="wardrobe-title">
+    <div class="sheet-body">
+      <h2 id="wardrobe-title">Mehrni kiyintiring</h2>
+      <div class="color-row" id="mehr-colors" role="group" aria-label="Mehrning rangi"></div>
+      <div class="wear-grid" id="mehr-wear"></div>
+      <button class="btn primary wide" type="button" data-wardrobe-close>Tayyor</button>
+    </div>
+  </dialog>
+
+  <dialog class="sheet" id="snow-sheet" aria-labelledby="snow-title">
+    <div class="sheet-body">
+      <h2 id="snow-title">Qor rejimlari</h2>
+      <div class="snow-modes" id="snow-modes"></div>
+      <label class="switch-row" for="snow-game"><span><strong>Qorbola o'yini</strong><small>Sharlardan qorbola yasang yoki qor oting</small></span><input class="switch" id="snow-game" type="checkbox" role="switch"></label>
+      <button class="btn wide" id="snow-off" type="button">Qorni o'chirish</button>
+      <button class="btn primary wide" id="snow-close" type="button">Tayyor</button>
+    </div>
+  </dialog>
 
   <dialog class="sheet" id="topic-sheet" aria-labelledby="sheet-title">
     <div class="sheet-body">
