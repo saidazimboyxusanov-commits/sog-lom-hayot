@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sog'lom hayot yordamchisi</title>
+  <meta name="description" content="Suv, uyqu, harakat, ovqat va odatlar bitta ilovada.">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#4a0d1f">
+  <link rel="icon" href="belgi.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mulish:wght@400..900&family=Yeseva+One&display=swap">
+  <link rel="stylesheet" href="ilova.css?v=5">
+  <link rel="stylesheet" href="bezak.css?v=5">
+  <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+  <script src="umumiy.js?v=5" defer></script>
+  <script src="mazmun.js?v=5" defer></script>
+  <script src="mehr.js?v=5" defer></script>
+  <script src="miya.js?v=5" defer></script>
+  <script src="holat.js?v=5" defer></script>
+  <script src="naqsh.js?v=5" defer></script>
+  <script src="ilova.js?v=5" defer></script>
+  <script src="dam.js?v=5" defer></script>
+  <script src="asbob.js?v=5" defer></script>
+</head>
+<body>
+  <main>
+    <section id="bugun">
+      <header id="osmon">
+        <div id="bezak" aria-hidden="true"></div>
+        <div class="tepa"><div><p id="sana"></p><h1 id="salom"></h1></div><button id="sozla" class="dumaloq" type="button" aria-label="Sozlamalar"></button></div>
+        <div id="gul-quti"><div id="katta-gul"></div><button id="quyosh" type="button" aria-label="Mehr bilan gaplashish"></button></div>
+        <div class="ball"><strong><span id="ball">0</span><small>/100</small></strong><p id="ball-gap"></p></div>
+      </header>
+      <div class="ich">
+        <article id="suv" aria-label="Suv">
+          <svg class="tolqin" viewBox="0 0 800 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0 24Q50 0 100 24T200 24T300 24T400 24T500 24T600 24T700 24T800 24V200H0Z"/><path d="M0 24Q50 48 100 24T200 24T300 24T400 24T500 24T600 24T700 24T800 24V200H0Z"/></svg>
+          <div class="matn"><h2>Suv</h2><p class="katta"><span id="suv-son">0</span><small id="suv-maqsad"></small></p><p id="suv-gap"></p></div>
+          <div class="amal"><button id="suv-kam" class="dumaloq och" type="button" aria-label="Bitta stakanni olib tashlash"></button><button id="suv-kop" class="dumaloq yirik" type="button" aria-label="Bir stakan suv qo'shish"></button></div>
+        </article>
+        <div class="juft">
+          <button id="harakat" class="plita qizil" type="button"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42"/><circle class="yuruvchi" cx="50" cy="50" r="42" pathLength="100"/></svg><span class="belgi"></span><h2>Harakat</h2><p class="katta"><span id="har-son">0</span><small> daq</small></p></button>
+          <button id="uyqu" class="plita binafsha" type="button"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42"/><circle class="yuruvchi" cx="50" cy="50" r="42" pathLength="100"/></svg><span class="belgi"></span><h2>Uyqu</h2><p class="katta"><span id="uyq-son">0</span><small> soat</small></p></button>
+        </div>
+        <div id="tezkor"></div>
+        <article class="oq"><h2>Kayfiyat qalay?</h2><div id="kayfiyat" role="group" aria-label="Kayfiyat"></div></article>
+        <article id="dastur"></article>
+        <article class="oq" id="chaqiriq"></article>
+        <article class="oq"><div class="sarlavha"><h2>Bugungi odatlar</h2><span id="odat-son"></span></div><div id="odatlar"></div><form id="odat-yoz"><input id="odat-nom" maxlength="40" autocomplete="off" placeholder="O'z odatingizni qo'shing" aria-label="Yangi odat"><button type="submit" aria-label="Qo'shish"></button></form></article>
+        <article id="hikmat"></article>
+      </div>
+    </section>
+
+    <section id="mashq" hidden>
+      <div class="ich"><h1>Mashq</h1><button id="kun-mashqi" type="button"></button><h2 class="bosh">Mashg'ulotlar</h2><div id="dasturlar"></div><h2 class="bosh">Mashqlar kutubxonasi</h2><div id="kutubxona"></div></div>
+    </section>
+
+    <section id="ovqat" hidden>
+      <div class="ich"><h1>Ovqat</h1>
+        <article class="oq" id="likop-quti"><div id="likop"></div><p id="likop-gap"></p><div id="guruhlar"></div></article>
+        <h2 class="bosh">Uyda nima bor?</h2><div id="muzlatgich" role="group" aria-label="Mahsulotlar"></div>
+        <div class="sarlavha"><h2 class="bosh" id="taom-nom">Retseptlar</h2></div><div id="taomlar"></div>
+        <h2 class="bosh">Mahsulot foydasi</h2><input id="qidir" type="search" placeholder="Masalan: anor" autocomplete="off" aria-label="Mahsulot qidirish"><dl id="mahsulotlar"></dl>
+      </div>
+    </section>
+
+    <section id="mehr" hidden>
+      <div id="mehr-tepa"><div id="mehr-yuz"></div><div><h1>Mehr</h1><p>Sog'lom hayot yordamchingiz</p></div></div>
+      <div id="gaplar" role="log" aria-live="polite" tabindex="0" aria-label="Suhbat"></div>
+      <div id="taklif"></div>
+      <form id="yoz"><input id="matn" type="text" maxlength="500" autocomplete="off" enterkeyhint="send" placeholder="Savol yoki «suv ichdim»" aria-label="Xabar"><button type="submit" aria-label="Yuborish"></button></form>
+    </section>
+
+    <section id="dam" hidden>
+      <div class="ich"><h1>Dam</h1><div id="dam-list"></div></div>
+    </section>
+
+    <section id="natija" hidden>
+      <div class="ich"><h1>Natija</h1><article id="daraja"></article>
+        <article class="oq"><div id="korsatkich" role="group" aria-label="Ko'rsatkich"></div><p id="hafta-gap"></p><div id="ustunlar"></div></article>
+        <article class="oq"><div class="sarlavha"><h2>Oxirgi 5 hafta</h2><span id="zanjir"></span></div><div id="taqvim"></div></article>
+        <div class="sarlavha"><h2 class="bosh">Nishonlar</h2><span id="nishon-son"></span></div><div id="nishonlar"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav aria-label="Bo'limlar"><i id="kursor" aria-hidden="true"></i></nav>
+  <dialog id="oyna"><div class="tutqich" aria-hidden="true"></div><button id="oyna-yop" class="dumaloq" type="button" aria-label="Yopish"></button><div id="oyna-ich"></div></dialog>
+  <dialog id="pleyer" aria-label="Mashg'ulot"></dialog>
+  <canvas id="konfetti" aria-hidden="true"></canvas>
+  <div id="xabar" role="status"></div>
+</body>
+</html>

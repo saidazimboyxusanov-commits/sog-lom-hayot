@@ -1,18 +1,19 @@
 # Sog'lom Hayot — sog'lom turmush boti va Mini App
 
-Har kun — shisha shar ichidagi bitta daraxt. Bajarilgan odat bir shoxni
-gullatadi, ichilgan suv maysani o'stiradi.
+Ikki alohida mahsulot: **sayt** (shu papkadagi sahifalar) va **bot** (chat va
+uning ichida ochiladigan ilova, `bot-ilova/`). Dizayni ham, manzili ham boshqa.
 
 ## Fayllar
 
 | Fayl | Vazifasi |
 |---|---|
 | `bot.py` | Telegram bot (qo'shimcha kutubxona kerak emas, Python 3.8+) |
-| `bot_kontent.py` | Bot matnlari: sayohat bekatlari, viktorina, omad, suhbat |
-| `index.html`, `style.css`, `app.js`, `plate.js`, `play.js`, `extra.js`, `art.js`, `mehr.js`, `motion.js`, `brain.js`, `garden.js`, `start.js` |
-| `sw.js`, `manifest.json` | Telefonga o'rnatish va internetsiz ishlash | Mini App |
+| `bot_kontent.py` | Bot matnlari: 21 kunlik dastur, viktorina, omad, suhbat |
+| `bot-ilova/` | Bot ichidagi ilova: `public/` sahifalar, `functions/` backend (Netlify Functions + Blobs) |
+| `index.html`, `style.css`, `app.js`, `plate.js`, `play.js`, `extra.js`, `art.js`, `mehr.js`, `motion.js`, `brain.js`, `garden.js`, `start.js` | Sayt |
+| `sw.js`, `manifest.json` | Saytni telefonga o'rnatish va internetsiz ishlash |
 | `miniapp-upload/` | Netlify'ga yuklanadigan tayyor papka |
-| `assets/welcome.png` | Bot yuboradigan rasm |
+| `assets/chat/` | Bot chatining rasmlari: har ekranga bittadan, "Bugun" guli 5 bosqichda ochiladi |
 | `render.yaml` | Botni Render'da doimiy ishlatish sozlamasi |
 
 ## 1. Saytni yangilash (Netlify)
@@ -29,13 +30,24 @@ Copy-Item index.html, style.css, app.js, plate.js, play.js, extra.js, art.js, me
 `index.html` dagi `?v=11` va `sw.js` dagi `soglom-hayot-11` raqamini ham oshiring, aks holda telefonlarda eski
 versiya qolib ketishi mumkin.
 
-## 2. Botni kompyuterda yoqish
+## 2. Bot ilovasini joylash (alohida Netlify loyihasi)
+
+Backend bor, shuning uchun papkani sudrab tashlash yetmaydi. Netlify CLI bilan:
+
+```powershell
+cd bot-ilova; npm install; npx netlify deploy --prod
+```
+
+`TELEGRAM_WEB_APP_URL` shu ilova manzili bo'lishi kerak. Faylni o'zgartirsangiz,
+`public/index.html` dagi `?v=5` raqamini oshiring.
+
+## 3. Botni kompyuterda yoqish
 
 `.env.example` dan nusxa olib, `.env` deb nomlang va to'ldiring:
 
 ```
 TELEGRAM_BOT_TOKEN=BotFather bergan token
-TELEGRAM_WEB_APP_URL=https://sizning-saytingiz
+TELEGRAM_WEB_APP_URL=https://bot-ilovangiz-manzili
 ADMIN_ID=sizning Telegram ID raqamingiz
 ```
 
@@ -43,7 +55,7 @@ So'ng `botni-yoqish.bat` ni oching. Eslatmalar faqat bot yoniq paytda keladi.
 Bot o'chiq turgan bo'lsa, o'tib ketgan eslatma 6 soat ichida yuboriladi
 (1 soatdan ko'p kechiksa, 22:00 dan keyin yuborilmaydi).
 
-## 3. Botni doimiy ishlatish (Render)
+## 4. Botni doimiy ishlatish (Render)
 
 Kodni GitHub'ga joylang, Render'da **New > Blueprint** orqali `render.yaml` ni
 ulang. Token va `ADMIN_ID` ni Render so'raganda kiriting. Bu pullik xizmat:
@@ -52,22 +64,33 @@ narxni tasdiqlashdan oldin Render sahifasida ko'ring. Bot bir vaqtda faqat
 
 ## Buyruqlar
 
-- `/start`, `/maslahat`, `/help`
-- `/sayohat` — 21 kunlik sayohat: har kuni bitta shahar va topshiriq
+- `/start`, `/bugun` — bugungi suv, harakat, uyqu va kayfiyat
+- `/dastur` — 21 kun, har kuni bitta kichik vazifa
+- `/hafta`, `/maslahat`, `/help`
+- «2 stakan suv ichdim», «20 daqiqa yurdim», «7 soat uxladim» — o'zi yozib qo'yadi
 - `/viktorina`, `/omad` — savol-javob va kubik
 - Oddiy yozilgan xabarga Mehr javob beradi (oldindan yozilgan, AI emas)
-- `/eslatma` — sayohat, suv, harakat, uyqu va haftalik eslatmalar
+- `/eslatma` — dastur, suv, harakat, uyqu va haftalik eslatmalar
 - `/eslatma 07:30`, `/eslatma suv 11:00` — o'z vaqtingiz
-- `/ochirish` — botdagi ma'lumotlarni o'chirish
+- `/ochirish` — ma'lumotlarni botdan ham, ilovadan ham o'chirish
 - `/stat` — statistika, faqat `ADMIN_ID` egasi uchun
 
 ## Ma'lumotlar
 
+**Bot va uning ilovasi**
+
+- Suv, harakat, uyqu, kayfiyat, odat va dastur: bot bazasida, qurilmada va
+  Netlify Blobs'da (oxirgi 120 kun). Serverda ism yoki Telegram raqami yo'q,
+  yozuv har kimga berilgan tasodifiy kalit ostida turadi. Ilova havolasida shu
+  kalit bor, uni boshqalarga yubormang.
+- Mehr bilan suhbat saqlanmaydi. Vazn indeksi raqamlari yuborilmaydi.
+- Bot bazasida yana: chat ID, vaqt mintaqasi, eslatma vaqtlari, faollik sanasi.
+
+**Sayt**
+
 - Odat, suv, uyqu, kayfiyat, maqsad va nishonlar: qurilmada va Telegram
   CloudStorage'da (oxirgi 150 kun).
 - Yosh, bo'y, vazn, kundalik yozuvlari va Mehr bilan suhbat: faqat qurilmada.
-- Bot bazasida: chat ID, vaqt mintaqasi, eslatma vaqtlari, birinchi va oxirgi
-  faollik sanasi.
 
 Mehr haqiqiy AI emas, javoblari oldindan yozilgan. Maslahatlar umumiy
 ma'lumot, tashxis emas.
