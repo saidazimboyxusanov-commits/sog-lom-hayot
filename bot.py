@@ -1,6 +1,7 @@
 import html
 import json
 import os
+import random
 import re
 import sqlite3
 import time
@@ -11,6 +12,8 @@ from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
+
+from bot_kontent import JOURNEY, LUCK, QUIZ, talk
 
 
 API_BASE = "https://api.telegram.org/bot{}/{}"
@@ -28,10 +31,10 @@ MAX_WAIT_429 = 30
 # multi: bir kunda bir nechta vaqt; habit: ilovada belgilanadigan odat.
 REMINDERS = {
     "main": {
-        "title": "🌳 Kunlik daraxt", "multi": False, "habit": None,
+        "title": "🗺 Sayohat", "multi": False, "habit": None,
         "times": ("07:00", "08:00", "09:00", "12:00", "18:00", "21:00"),
-        "text": "<b>Bugungi daraxtingiz sizni kutyapti</b> 🌳\n\n"
-                "Bitta kichik odatni bajaring va birinchi shoxni gullating.",
+        "text": "🐫 <b>Karvon yo'lga chiqyapti!</b>\n\n"
+                "Bugungi bekatda bitta kichik topshiriq bor. Yuramizmi?",
     },
     "water": {
         "title": "💧 Suv", "multi": True, "habit": "hydrated",
@@ -106,20 +109,44 @@ TEXT_COMMANDS = {
     "/faollik": "t:move:0", "faollik": "t:move:0",
     "/uyqu": "t:sleep:0", "uyqu": "t:sleep:0",
     "/suv": "t:water:0", "suv ichish": "t:water:0",
-    "/maslahat": "tip", "kunlik maslahat": "tip",
-    "/eslatma": "rem",
+    "/maslahat": "tips", "kunlik maslahat": "tip", "💡 maslahat": "tips",
+    "/sayohat": "j", "🗺 sayohat": "j",
+    "/eslatma": "rem", "⏰ eslatma": "rem",
     "/ochirish": "del",
     "/help": "help", "yordam": "help",
     "/menu": "home",
 }
 
 COMMANDS = [
-    ("start", "Botni ochish"),
-    ("maslahat", "Kunlik maslahat"),
-    ("eslatma", "Kundalik eslatma"),
+    ("sayohat", "Bugungi bekat va topshiriq"),
+    ("viktorina", "Bilimingizni sinang"),
+    ("omad", "Kubik tashlash"),
+    ("maslahat", "Qisqa maslahatlar"),
+    ("eslatma", "Eslatmalarni sozlash"),
+    ("start", "Bosh menyu"),
     ("help", "Yordam"),
     ("ochirish", "Ma'lumotlarimni o'chirish"),
 ]
+
+# Chat ostida doim turadigan tugmalar.
+CHAT_KEYBOARD = {
+    "keyboard": [
+        [{"text": "🗺 Sayohat"}, {"text": "🧠 Viktorina"}],
+        [{"text": "🎲 Omad"}, {"text": "💡 Maslahat"}],
+    ],
+    "resize_keyboard": True,
+    "is_persistent": True,
+    "input_field_placeholder": "Mehrga yozing...",
+}
+ABOUT = (
+    "Men Mehr, yo'ldoshingiz. O'zbekiston bo'ylab 21 kunlik sayohatga chiqamiz: "
+    "har kuni bitta shahar va bitta kichik foydali topshiriq. Viktorina, omad o'yini, "
+    "suhbat va eslatmalar ham bor."
+)
+STEP_COINS = 10
+QUIZ_COINS = 5
+LUCK_COINS = 3
+QUIZ_DAILY = 5  # Kuniga shuncha savolga tanga beriladi, undan keyin shunchaki o'yin.
 
 STATE = {"web_app_url": None, "welcome_file_id": None, "username": "", "admin_id": None}
 
@@ -261,6 +288,30 @@ def initialize_database():
             )
             """
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS journey (
+                chat_id INTEGER PRIMARY KEY,
+                step INTEGER NOT NULL DEFAULT 0,
+                last_step_date TEXT,
+                coins INTEGER NOT NULL DEFAULT 0,
+                trips INTEGER NOT NULL DEFAULT 0,
+                quiz_index INTEGER NOT NULL DEFAULT 0,
+                quiz_date TEXT,
+                quiz_count INTEGER NOT NULL DEFAULT 0,
+                luck_date TEXT
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS polls (
+                poll_id TEXT PRIMARY KEY,
+                chat_id INTEGER NOT NULL,
+                correct INTEGER NOT NULL
+            )
+            """
+        )
         # Eski versiyadagi eslatmalar bir marta yangi jadvalga ko'chiriladi.
         version = connection.execute("PRAGMA user_version").fetchone()[0]
         old_table = connection.execute(
@@ -297,7 +348,175 @@ def touch_user(chat_id):
 def delete_user(chat_id):
     with database() as connection:
         connection.execute("DELETE FROM reminders WHERE chat_id = ?", (chat_id,))
+        connection.execute("DELETE FROM journey WHERE chat_id = ?", (chat_id,))
+        connection.execute("DELETE FROM polls WHERE chat_id = ?", (chat_id,))
         connection.execute("DELETE FROM users WHERE chat_id = ?", (chat_id,))
+
+
+# ---------- Sayohat, viktorina, omad ----------
+
+JOURNEY_FIELDS = (
+    "step", "last_step_date", "coins", "trips", "quiz_index", "quiz_date", "quiz_count", "luck_date",
+)
+
+
+def user_today(chat_id):
+    return local_time(get_offset(chat_id)).date().isoformat()
+
+
+def get_journey(chat_id):
+    with database() as connection:
+        row = connection.execute(
+            "SELECT {} FROM journey WHERE chat_id = ?".format(", ".join(JOURNEY_FIELDS)), (chat_id,)
+        ).fetchone()
+    return dict(zip(JOURNEY_FIELDS, row or (0, None, 0, 0, 0, None, 0, None)))
+
+
+def save_journey(chat_id, state):
+    with database() as connection:
+        connection.execute(
+            "INSERT OR REPLACE INTO journey (chat_id, {}) VALUES (?, {})".format(
+                ", ".join(JOURNEY_FIELDS), ", ".join("?" * len(JOURNEY_FIELDS))
+            ),
+            (chat_id,) + tuple(state[name] for name in JOURNEY_FIELDS),
+        )
+
+
+def finish_step(chat_id, step):
+    """Bugungi topshiriqni belgilaydi. Eski xabardagi tugma ikkinchi marta hisoblanmaydi."""
+    state = get_journey(chat_id)
+    today = user_today(chat_id)
+    if step != state["step"] or step >= len(JOURNEY) or state["last_step_date"] == today:
+        return False
+    state.update(step=step + 1, last_step_date=today, coins=state["coins"] + STEP_COINS)
+    if state["step"] == len(JOURNEY):
+        state["trips"] += 1
+    save_journey(chat_id, state)
+    return True
+
+
+def restart_journey(chat_id):
+    state = get_journey(chat_id)
+    if state["step"] >= len(JOURNEY):
+        state["step"] = 0
+        save_journey(chat_id, state)
+
+
+def road(step):
+    """Yo'lning ko'rinishi: bosib o'tilgan, hozirgi va oldindagi bekatlar."""
+    here = min(step, len(JOURNEY))
+    return "▰" * here + "🐫" + "▱" * (len(JOURNEY) - here)
+
+
+def journey_screen(chat_id):
+    state = get_journey(chat_id)
+    step = state["step"]
+    total = len(JOURNEY)
+    footer = "\n\n{}\n<i>{}/{} bekat · {} tanga</i>".format(road(step), step, total, state["coins"])
+    map_row = [button("📜 Yo'l daftari", "j:map")]
+    if step >= total:
+        text = (
+            "🏁 <b>Sayohat tugadi!</b>\n\nToshkentdan Xivagacha 21 bekatni birga bosib o'tdik. "
+            "Siz haqiqiy yo'lovchisiz."
+        )
+        return text + footer, {"inline_keyboard": [
+            [button("Yangi sayohat boshlash", "j:new", style="success")], map_row, BACK_ROW,
+        ]}
+    if state["last_step_date"] == user_today(chat_id):
+        name = JOURNEY[step - 1][0]
+        text = (
+            "⛺️ <b>{} bekatida tunaymiz</b>\n\nBugungi topshiriq bajarildi. "
+            "Ertaga yo'l <b>{}</b> tomon."
+        ).format(name, JOURNEY[step][0])
+        rows = [[button("🧠 Viktorina", "quiz"), button("🎲 Omad", "luck")], map_row, BACK_ROW]
+        return text + footer, {"inline_keyboard": rows}
+    name, about, task = JOURNEY[step]
+    text = "📍 <b>{}-bekat: {}</b>\n\n{}\n\n<b>Bugungi topshiriq:</b> {}".format(step + 1, name, about, task)
+    return text + footer, {"inline_keyboard": [
+        [button("Bajardim, +{} tanga".format(STEP_COINS), "j:done:{}".format(step), style="success")],
+        map_row, BACK_ROW,
+    ]}
+
+
+def journey_map(chat_id):
+    step = get_journey(chat_id)["step"]
+    lines = [
+        "{} {}".format("✅" if index < step else "🐫" if index == step else "▫️", item[0] if index <= step else "...")
+        for index, item in enumerate(JOURNEY)
+    ]
+    text = "📜 <b>Yo'l daftari</b>\n\n{}\n\n<i>Keyingi shaharlar yetib borganda ochiladi.</i>".format("\n".join(lines))
+    return text, {"inline_keyboard": [[button("‹ Sayohat", "j")]]}
+
+
+def send_quiz(token, chat_id):
+    state = get_journey(chat_id)
+    # Har kim savollarni o'z tartibida oladi va hammasi tugamaguncha takrorlanmaydi.
+    order = random.Random(chat_id + state["quiz_index"] // len(QUIZ)).sample(range(len(QUIZ)), len(QUIZ))
+    question, answer, wrong, note = QUIZ[order[state["quiz_index"] % len(QUIZ)]]
+    options = [answer] + wrong
+    random.shuffle(options)
+    correct = options.index(answer)
+    message = telegram_request(token, "sendPoll", {
+        "chat_id": chat_id,
+        "question": question,
+        "options": [{"text": option} for option in options],
+        "type": "quiz",
+        "is_anonymous": False,  # Javob botga kelishi uchun kerak; chat baribir shaxsiy.
+        "correct_option_ids": [correct],
+        "explanation": note,
+    })
+    state["quiz_index"] += 1
+    save_journey(chat_id, state)
+    with database() as connection:
+        connection.execute("DELETE FROM polls WHERE chat_id = ?", (chat_id,))
+        connection.execute(
+            "INSERT INTO polls VALUES (?, ?, ?)", (message["poll"]["id"], chat_id, correct)
+        )
+
+
+def handle_poll_answer(token, answer):
+    with database() as connection:
+        row = connection.execute(
+            "SELECT chat_id, correct FROM polls WHERE poll_id = ?", (answer["poll_id"],)
+        ).fetchone()
+        connection.execute("DELETE FROM polls WHERE poll_id = ?", (answer["poll_id"],))
+    if not row or not answer.get("option_ids"):
+        return
+    chat_id, correct = row
+    state = get_journey(chat_id)
+    today = user_today(chat_id)
+    if state["quiz_date"] != today:
+        state.update(quiz_date=today, quiz_count=0)
+    state["quiz_count"] += 1
+    if answer["option_ids"] != [correct]:
+        text = "Bu safar emas. To'g'ri javob yuqorida, izohi chiroqcha belgisida."
+    elif state["quiz_count"] <= QUIZ_DAILY:
+        state["coins"] += QUIZ_COINS
+        text = "To'g'ri! +{} tanga. Xaltangizda {} tanga bor.".format(QUIZ_COINS, state["coins"])
+    else:
+        text = "To'g'ri! Bugungi tangalar tugagan, lekin bilim ortaveradi."
+    save_journey(chat_id, state)
+    send_message(token, chat_id, text, {"inline_keyboard": [
+        [button("Yana savol", "quiz", style="primary"), button("🗺 Sayohat", "j")],
+    ]})
+
+
+def send_luck(token, chat_id):
+    value = telegram_request(token, "sendDice", {"chat_id": chat_id, "emoji": "🎲"})["dice"]["value"]
+    state = get_journey(chat_id)
+    today = user_today(chat_id)
+    text = LUCK[value]
+    if state["luck_date"] != today:
+        state.update(luck_date=today, coins=state["coins"] + LUCK_COINS)
+        save_journey(chat_id, state)
+        text += "\n\n<i>Kunning birinchi kubigi: +{} tanga</i>".format(LUCK_COINS)
+    # Javob kubik to'xtashidan oldin ko'rinib qolmasligi uchun yashirin matn bilan yuboriladi.
+    send_message(token, chat_id, "🎲 <tg-spoiler>{}</tg-spoiler>".format(text), {"inline_keyboard": [
+        [button("Yana tashlash", "luck"), button("🗺 Sayohat", "j")],
+    ]})
+
+
+PLAY = {"quiz": send_quiz, "luck": send_luck}
 
 
 def get_offset(chat_id):
@@ -389,6 +608,8 @@ def reminder_keyboard(kind, local_date):
         }])
     elif kind == "week":
         rows += app_row("📊 Natijani ko'rish", tab="progress")
+    elif kind == "main":
+        rows.append([button("🗺 Bugungi bekat", "j", style="primary")])
     else:
         rows += app_row()
     rows.append([button("💡 Maslahat", "tip"), button("⏰ Sozlash", "r:" + kind)])
@@ -476,7 +697,7 @@ def app_url(**params):
     return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), ""))
 
 
-def app_row(text="✨ Ilovani ochish", **params):
+def app_row(text="🌳 Bog'imni ochish (ilova)", **params):
     if not STATE["web_app_url"]:
         return []
     return [[{"text": text, "web_app": {"url": app_url(**params)}, "style": "primary"}]]
@@ -496,7 +717,21 @@ def build_screen(name, chat_id):
             title, tips[index], index + 1, len(tips)
         )
         rows = [[button("Yana maslahat ›", "t:{}:{}".format(parts[1], (index + 1) % len(tips)))]]
-        return text, {"inline_keyboard": rows + app_row() + [BACK_ROW]}
+        return text, {"inline_keyboard": rows + [[button("‹ Maslahatlar", "tips")]]}
+
+    if name == "j":
+        return journey_screen(chat_id)
+    if name == "j:map":
+        return journey_map(chat_id)
+
+    if name == "tips":
+        rows = [
+            [button("🥗 Ovqatlanish", "t:food:0"), button("🏃 Faollik", "t:move:0")],
+            [button("🌙 Uyqu", "t:sleep:0"), button("💧 Suv ichish", "t:water:0")],
+            [button("💡 Bugungi maslahat", "tip")],
+            BACK_ROW,
+        ]
+        return "💡 <b>Yo'lovchi maslahatlari</b>\n\nQaysi biri kerak?", {"inline_keyboard": rows}
 
     if name == "tip":
         keys = list(TOPICS)
@@ -506,7 +741,7 @@ def build_screen(name, chat_id):
         index = (number // len(keys)) % len(tips)
         text = "💡 <b>Bugungi maslahat</b>\n\n{}".format(tips[index])
         rows = [[button("{} haqida yana ›".format(title), "t:{}:{}".format(key, (index + 1) % len(tips)))]]
-        return text, {"inline_keyboard": rows + app_row() + [BACK_ROW]}
+        return text, {"inline_keyboard": rows + [[button("‹ Maslahatlar", "tips")]]}
 
     if name == "rem":
         active = get_reminders(chat_id)
@@ -552,7 +787,7 @@ def build_screen(name, chat_id):
     if name == "del":
         text = (
             "🗑 <b>Ma'lumotlarni o'chirish</b>\n\n"
-            "Botda saqlangan eslatmalaringiz va faollik sanangiz o'chadi. "
+            "Botdagi sayohatingiz, tangalaringiz, eslatmalaringiz va faollik sanangiz o'chadi. "
             "Buni qaytarib bo'lmaydi.\n\n"
             "Ilovadagi odatlarni o'chirish: Ilova → Sozlamalar → Ma'lumotlaringiz."
         )
@@ -567,27 +802,32 @@ def build_screen(name, chat_id):
 
     if name == "help":
         text = (
-            "<b>Yordam</b>\n\n"
-            "✨ Ilovada odatlarni belgilang, suvni hisoblang va mashq qiling.\n"
-            "💡 /maslahat — bugungi maslahat\n"
-            "⏰ /eslatma — suv, harakat, uyqu va boshqa eslatmalar\n"
+            "<b>Qanday o'ynaymiz?</b>\n\n"
+            "🗺 /sayohat — har kuni bitta shahar va bitta topshiriq. Kun o'tkazib yuborsangiz, "
+            "karvon kutib turadi\n"
+            "🧠 /viktorina — to'g'ri javobga tanga, kuniga {} savolgacha\n"
+            "🎲 /omad — kubik tashlang, kichik topshiriq chiqadi\n"
+            "💬 Shunchaki yozing — Mehr javob beradi\n"
+            "⏰ /eslatma — sayohat, suv, harakat, uyqu\n"
             "🗑 /ochirish — botdagi ma'lumotlarimni o'chirish\n\n"
-            "Maslahatlar umumiy ma'lumot uchun. Shaxsiy sog'liq savollarida "
-            "shifokor bilan maslahatlashing."
-        )
+            "Odat va suv qaydlari alohida ilovada, u yerda bog'ingiz o'sadi. "
+            "Mehr oldindan yozilgan javoblar beradi, shifokor o'rnini bosmaydi."
+        ).format(QUIZ_DAILY)
         return text, {"inline_keyboard": app_row() + [BACK_ROW]}
 
+    state = get_journey(chat_id)
+    step = state["step"]
+    place = "Xiva" if step >= len(JOURNEY) else JOURNEY[step][0]
     text = (
-        "<b>Sog'lom Hayot</b>\n\n"
-        "Har kuni — bitta daraxt. Har bir foydali odat uning bir shoxini gullatadi.\n\n"
-        "Nimadan boshlaymiz?"
-    )
-    rows = app_row() + [
-        [button("🥗 Ovqatlanish", "t:food:0"), button("🏃 Faollik", "t:move:0")],
-        [button("🌙 Uyqu", "t:sleep:0"), button("💧 Suv ichish", "t:water:0")],
-        [button("💡 Maslahat", "tip"), button("⏰ Eslatma", "rem")],
-        [button("Yordam", "help")],
-    ]
+        "🐫 <b>Mehr bilan 21 kunlik sayohat</b>\n\n"
+        "Toshkentdan Xivagacha yuramiz. Har kuni bitta shahar, bitta kichik foydali topshiriq.\n\n"
+        "{}\n📍 {} · {} tanga"
+    ).format(road(step), place, state["coins"])
+    rows = [
+        [button("🗺 Davom etish" if step else "🗺 Yo'lga chiqish", "j", style="success")],
+        [button("🧠 Viktorina", "quiz"), button("🎲 Omad", "luck")],
+        [button("💡 Maslahat", "tips"), button("⏰ Eslatma", "rem")],
+    ] + app_row() + [[button("Yordam", "help")]]
     return text, {"inline_keyboard": rows}
 
 
@@ -603,7 +843,7 @@ def confirm_reminder(token, chat_id, kind, reminder_time, utc_offset, enabled):
         text = "🔕 {} eslatmasi o'chirildi.".format(title)
     send_message(
         token, chat_id, text,
-        {"inline_keyboard": app_row() + [[button("⏰ Eslatmalar", "rem")], BACK_ROW]},
+        {"inline_keyboard": [[button("⏰ Eslatmalar", "rem")], BACK_ROW]},
     )
 
 
@@ -667,9 +907,8 @@ def handle_message(token, message):
             send_message(token, chat_id, *build_screen("rem", chat_id))
             return
         first_name = html.escape(message.get("from", {}).get("first_name", "").strip())
-        greeting = "Assalomu alaykum, {}! 👋" if first_name else "Assalomu alaykum! 👋"
-        # Eski pastki klaviaturani olib tashlaydi.
-        send_message(token, chat_id, greeting.format(first_name), {"remove_keyboard": True})
+        greeting = "Assalomu alaykum, {}! Men Mehr, yo'ldoshingizman." if first_name else "Assalomu alaykum! Men Mehr, yo'ldoshingizman."
+        send_message(token, chat_id, greeting.format(first_name), CHAT_KEYBOARD)
         send_home(token, chat_id)
         return
 
@@ -702,7 +941,21 @@ def handle_message(token, message):
             send_message(token, chat_id, "Bu buyruq faqat bot egasi uchun.")
         return
 
-    screen = TEXT_COMMANDS.get(command if command.startswith("/") else text.lower())
+    word = command if command.startswith("/") else text.lower()
+    game = {"/viktorina": "quiz", "🧠 viktorina": "quiz", "/omad": "luck", "🎲 omad": "luck"}.get(word)
+    if game:
+        PLAY[game](token, chat_id)
+        return
+    screen = TEXT_COMMANDS.get(word)
+    if screen is None and not command.startswith("/"):
+        reply, action = talk(text)
+        names = {
+            "j": "🗺 Bugungi bekat", "luck": "🎲 Kubik tashlash", "tip": "💡 Maslahat",
+            "r:water": "⏰ Suv eslatmasi",
+        }
+        rows = [[button(names.get(action, "Batafsil"), action)]] if action else []
+        send_message(token, chat_id, reply, {"inline_keyboard": rows} if rows else None)
+        return
     if screen is None or screen == "home":
         send_home(token, chat_id)
     else:
@@ -734,6 +987,16 @@ def handle_callback(token, callback):
                 add_reminder(chat_id, kind, reminder_time)
                 notice = "Soat {} da eslataman".format(reminder_time)
         screen = "r:" + kind
+    elif message and parts[0] == "j" and len(parts) == 3 and parts[1] == "done" and parts[2].isdigit():
+        step = int(parts[2])
+        if finish_step(chat_id, step):
+            notice = "{} bekati ochildi! +{} tanga".format(JOURNEY[step][0], STEP_COINS)
+        else:
+            notice = "Bu bekat allaqachon hisoblangan. Keyingisi ertaga."
+        screen = "j"
+    elif message and data == "j:new":
+        restart_journey(chat_id)
+        screen = "j"
     elif message and data == "del:yes":
         delete_user(chat_id)
         screen = "deleted"
@@ -747,6 +1010,9 @@ def handle_callback(token, callback):
         # Bot o'chiq paytda bosilgan eski tugma; ekran baribir yangilanadi.
         print("Tugmaga javob kechikdi: {}".format(error))
     if not message:
+        return
+    if data in PLAY:
+        PLAY[data](token, chat_id)
         return
 
     text, keyboard = build_screen(screen, chat_id)
@@ -785,13 +1051,21 @@ def configure_bot(token):
     telegram_request(token, "setMyCommands", {
         "commands": [{"command": name, "description": text} for name, text in COMMANDS]
     })
+    # BotFather'da o'zingiz yozgan tavsif bo'lsa, unga tegilmaydi.
+    for getter, setter, field, text in (
+        ("getMyDescription", "setMyDescription", "description", ABOUT),
+        ("getMyShortDescription", "setMyShortDescription", "short_description",
+         "21 kunlik sayohat: har kuni bitta shahar, bitta foydali topshiriq."),
+    ):
+        if not telegram_request(token, getter, {}).get(field):
+            telegram_request(token, setter, {field: text})
     web_app_url = os.environ.get("TELEGRAM_WEB_APP_URL")
     if web_app_url:
         STATE["web_app_url"] = build_web_app_url(web_app_url, username)
         telegram_request(token, "setChatMenuButton", {
             "menu_button": {
                 "type": "web_app",
-                "text": "Ochish",
+                "text": "Bog'im",
                 "web_app": {"url": STATE["web_app_url"]},
             }
         })
@@ -804,6 +1078,8 @@ def handle_update(token, update):
     try:
         if "callback_query" in update:
             handle_callback(token, update["callback_query"])
+        elif "poll_answer" in update:
+            handle_poll_answer(token, update["poll_answer"])
         elif "message" in update:
             handle_message(token, update["message"])
     except Exception as error:  # Bitta xato xabar botni to'xtatmasligi kerak.
@@ -847,7 +1123,7 @@ def main():
                 username = configure_bot(token)
                 print("@{} ishga tushdi. To'xtatish uchun Ctrl+C bosing.".format(username))
             send_due_reminders(token)
-            payload = {"timeout": 25, "allowed_updates": ["message", "callback_query"]}
+            payload = {"timeout": 25, "allowed_updates": ["message", "callback_query", "poll_answer"]}
             if offset is not None:
                 payload["offset"] = offset
             for update in telegram_request(token, "getUpdates", payload):

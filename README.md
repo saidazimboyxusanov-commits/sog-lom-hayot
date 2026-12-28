@@ -8,6 +8,7 @@ gullatadi, ichilgan suv maysani o'stiradi.
 | Fayl | Vazifasi |
 |---|---|
 | `bot.py` | Telegram bot (qo'shimcha kutubxona kerak emas, Python 3.8+) |
+| `bot_kontent.py` | Bot matnlari: sayohat bekatlari, viktorina, omad, suhbat |
 | `index.html`, `style.css`, `app.js`, `plate.js`, `play.js`, `extra.js`, `art.js`, `mehr.js`, `motion.js`, `brain.js`, `garden.js`, `start.js` |
 | `sw.js`, `manifest.json` | Telefonga o'rnatish va internetsiz ishlash | Mini App |
 | `miniapp-upload/` | Netlify'ga yuklanadigan tayyor papka |
@@ -52,7 +53,10 @@ narxni tasdiqlashdan oldin Render sahifasida ko'ring. Bot bir vaqtda faqat
 ## Buyruqlar
 
 - `/start`, `/maslahat`, `/help`
-- `/eslatma` — kunlik daraxt, suv, harakat, uyqu va haftalik eslatmalar
+- `/sayohat` — 21 kunlik sayohat: har kuni bitta shahar va topshiriq
+- `/viktorina`, `/omad` — savol-javob va kubik
+- Oddiy yozilgan xabarga Mehr javob beradi (oldindan yozilgan, AI emas)
+- `/eslatma` — sayohat, suv, harakat, uyqu va haftalik eslatmalar
 - `/eslatma 07:30`, `/eslatma suv 11:00` — o'z vaqtingiz
 - `/ochirish` — botdagi ma'lumotlarni o'chirish
 - `/stat` — statistika, faqat `ADMIN_ID` egasi uchun
